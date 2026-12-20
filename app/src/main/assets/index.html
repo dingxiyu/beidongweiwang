@@ -2,7 +2,10 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="被动为王" />
   <meta name="theme-color" content="#081020" />
   <title>被动为王</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23172033'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M18 44V34M28 44V28M38 44V22' stroke='%23ffffff' stroke-width='4.5' stroke-linecap='round' stroke-opacity='0.92'/%3E%3Ccircle cx='46' cy='19' r='7.5' fill='%23fbbf24'/%3E%3Cpath d='M46 15.5v7M43.5 17.8h5' stroke='%2378350f' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E" />
@@ -119,10 +122,12 @@
     .app-header {
       background: var(--bg-header);
       border-bottom: 1px solid var(--border);
+      padding-top: max(0.75rem, env(safe-area-inset-top));
     }
     .app-mobile-nav {
       background: var(--bg-header);
       border-top: 1px solid var(--border);
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
     }
     .app-modal-box {
       background: var(--bg-modal);
@@ -437,6 +442,9 @@
       const tcMap = { obsidian: '#081020', nebula: '#180c33', amber: '#24130d', porcelain: '#edf3fc' };
       const metaTc = document.querySelector('meta[name="theme-color"]');
       if (metaTc && tcMap[id]) metaTc.setAttribute('content', tcMap[id]);
+      if (window.AndroidUI && typeof window.AndroidUI.setStatusBarColor === 'function' && tcMap[id]) {
+        try { window.AndroidUI.setStatusBarColor(tcMap[id], id === 'porcelain'); } catch (e) {}
+      }
       try { localStorage.setItem(THEME_KEY, id); } catch (e) {}
       if (rerender) render();
     }
@@ -1943,6 +1951,143 @@
     }
 
     // ---------- Views ----------
+    function generateFinancialAdvice(sum) {
+      const tips = [];
+      const holdings = state.holdings || [];
+      const liabs = (state.liabilities || []).filter((l) => getLiabilityRemainingMonths(l) !== 0);
+
+      if (holdings.length === 0 && liabs.length === 0 && sum.activeMonthly <= 0) {
+        return [{
+          level: 'info',
+          tag: '开始体检',
+          title: '录入基础收支后，这里会自动生成财务诊断',
+          detail: '建议先添加 1～2 项资产（股票/存款/副业）、工作月薪和主要固定支出（房贷/车贷/生活费）。'
+        }];
+      }
+
+      // 1. 现金流与储蓄率诊断
+      if (sum.activeAnnual > 0 && sum.annualSurplus < 0) {
+        tips.push({
+          level: 'high',
+          tag: '现金流预警',
+          title: `预估一年存在缺口 ${fmt(Math.abs(sum.annualSurplus))}`,
+          detail: '当前年度总收入低于负债与固定支出，建议优先排查高额月付负债或适当压缩非必要订阅与消费。'
+        });
+      } else if (sum.activeAnnual > 0 && sum.annualInvest > sum.annualSurplus) {
+        tips.push({
+          level: 'warn',
+          tag: '定投过载',
+          title: `年定投计划超出结余 ${fmt(sum.annualInvest - sum.annualSurplus)}`,
+          detail: '建议适当下调每月定投额，保留应急缓冲金，避免长期计划难以坚持。'
+        });
+      } else if (sum.activeAnnual > 0 && sum.annualSurplus > 0 && sum.monthlyInvest === 0) {
+        tips.push({
+          level: 'warn',
+          tag: '效率提升',
+          title: `年结余约 ${fmt(sum.annualSurplus)}，尚未设定自动定投`,
+          detail: `可把其中 50%～70%（约 ${fmt((sum.monthlySurplus * 0.6))} /月）投入生息资产，显著提前自由交叉点。`
+        });
+      }
+
+      // 2. 负债覆盖度诊断
+      if (sum.totalAnnualOutflow > 0) {
+        if (sum.coveragePct >= 100) {
+          tips.push({
+            level: 'good',
+            tag: '里程碑达成',
+            title: `被动收入已覆盖 ${Math.round(sum.coveragePct)}% 的未来一年支出`,
+            detail: '你的资产正现金流已经可以完全“养活”当前负债与生活支出，可进一步向「超越工作年薪」迈进。'
+          });
+        } else {
+          const gap = sum.totalAnnualOutflow - sum.totalAnnualDiv;
+          const needAdd = sum.refYield > 0 ? gap / (sum.refYield / 100) : 0;
+          tips.push({
+            level: sum.coveragePct < 30 ? 'warn' : 'info',
+            tag: '覆盖度',
+            title: `距离覆盖全部年度支出还差 ${fmt(gap)}/年`,
+            detail: `按当前参考收益率 ${sum.refYield.toFixed(2)}% 估算，约需再累积 ${fmt(needAdd)} 生息资产即可完全覆盖。`
+          });
+        }
+      }
+
+      // 3. 单一标的与市场集中度
+      if (sum.totalValue > 0 && holdings.length > 0) {
+        let topH = null;
+        let topVal = 0;
+        holdings.forEach((h) => {
+          const v = holdingMetrics(h).valueTotal;
+          if (v > topVal) { topVal = v; topH = h; }
+        });
+        if (topH && (topVal / sum.totalValue) > 0.4 && holdings.length >= 2) {
+          const pct = Math.round((topVal / sum.totalValue) * 100);
+          tips.push({
+            level: 'warn',
+            tag: '集中度风险',
+            title: `「${topH.name}」占总资产 ${pct}%`,
+            detail: '单一标的权重超过 40%，若遇分红下调或波动会影响整体现金流，后续增量资金可考虑分散配置。'
+          });
+        }
+
+        const marketEntries = Object.entries(sum.byMarket || {}).sort((a, b) => b[1] - a[1]);
+        if (marketEntries.length > 0) {
+          const [topMk, mkVal] = marketEntries[0];
+          const mkPct = Math.round((mkVal / sum.totalValue) * 100);
+          if (topMk === '存款/债' && mkPct >= 60 && sum.avgYield < 2.5) {
+            tips.push({
+              level: 'info',
+              tag: '低息提示',
+              title: `存款占比达 ${mkPct}%，组合整体年化偏低（${sum.avgYield.toFixed(2)}%）`,
+              detail: '安全性很高，但长期跑赢通胀较吃力；可在留足应急金后，分批配置部分稳健高股息资产提升收益。'
+            });
+          } else if (mkPct >= 75 && marketEntries.length === 1 && topMk !== '存款/债') {
+            tips.push({
+              level: 'info',
+              tag: '分散建议',
+              title: `当前资产全部集中在「${topMk}」`,
+              detail: '可适度搭配少量低波动存款或跨市场红利 ETF，降低单一市场周期与汇率波动的影响。'
+            });
+          }
+        }
+      }
+
+      // 4. 派息月份平滑度
+      if (holdings.length > 0) {
+        const payMoCount = (sum.monthly || []).filter((x) => x > 0).length;
+        if (payMoCount > 0 && payMoCount < 6) {
+          tips.push({
+            level: 'info',
+            tag: '现金流平滑',
+            title: `目前仅 ${payMoCount} 个月份有预计收息入账`,
+            detail: '可适当搭配季度派息或月月派息标的（如部分美股红利ETF、货币基金或不同派息月的银行股），让每月现金流更均衡。'
+          });
+        }
+      }
+
+      // 5. 存款到期提醒
+      const expiring = holdings
+        .filter((h) => h.market === '存款/债')
+        .map((h) => ({ h, mat: getDepositMaturityDays(h.id) }))
+        .filter((x) => x.mat && x.mat.days <= 30);
+      if (expiring.length > 0) {
+        tips.push({
+          level: 'warn',
+          tag: '到期处理',
+          title: `有 ${expiring.length} 笔存款即将或已经到期`,
+          detail: `例如「${expiring[0].h.name}」，建议提前比较最新存单利率与高股息标的收益率，避免自动转存活期损失利息。`
+        });
+      }
+
+      if (tips.length === 0) {
+        tips.push({
+          level: 'good',
+          tag: '状态健康',
+          title: '资产配置、现金流与分散度整体较为均衡',
+          detail: '继续保持稳定定投节奏，每月定期打卡实收股息并复盘负债倒计时即可。'
+        });
+      }
+      return tips.slice(0, 5);
+    }
+
     function renderOverview(sum) {
       const goalPct = state.annualGoal > 0 ? Math.min(100, Math.round((sum.totalAnnualDiv / state.annualGoal) * 100)) : 0;
       const receivedPct = state.annualGoal > 0 ? Math.min(100, Math.round((sum.yearReceived / state.annualGoal) * 100)) : 0;
@@ -2154,6 +2299,38 @@
                     </div>
                   `;
                 }).join('')}
+              </div>
+            </section>
+          `;
+        })()}
+
+        <!-- Smart Financial Advice Card -->
+        ${(() => {
+          const tips = generateFinancialAdvice(sum);
+          const badgeCls = {
+            high: 'bg-rose-500/20 text-rose-300 border border-rose-400/25',
+            warn: 'bg-amber-500/18 text-amber-300 border border-amber-400/25',
+            good: 'bg-blue-500/20 text-blue-200 border border-blue-400/30',
+            info: 'bg-white/[0.08] text-slate-300 border border-white/10'
+          };
+          return `
+            <section class="rounded-3xl glass-card p-5 animate-pop">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm font-bold flex items-center gap-2">
+                  <span>🧭</span> 财务状况智能建议
+                </h2>
+                <span class="text-[11px] text-slate-400">本地实时诊断 · 仅供参考</span>
+              </div>
+              <div class="space-y-2.5">
+                ${tips.map((t) => `
+                  <div class="rounded-2xl bg-white/[0.035] border border-white/[0.07] px-4 py-3 flex items-start gap-3">
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mt-0.5 ${badgeCls[t.level] || badgeCls.info}">${escapeHtml(t.tag)}</span>
+                    <div class="min-w-0">
+                      <p class="text-xs sm:text-sm font-bold leading-snug">${escapeHtml(t.title)}</p>
+                      <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">${escapeHtml(t.detail)}</p>
+                    </div>
+                  </div>
+                `).join('')}
               </div>
             </section>
           `;

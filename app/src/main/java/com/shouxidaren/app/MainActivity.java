@@ -3,6 +3,7 @@ package com.shouxidaren.app;
 import android.annotation.SuppressLint;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -34,6 +35,7 @@ public class MainActivity extends AppCompatActivity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
 
         webView.addJavascriptInterface(new SQLiteBridge(), "NativeSQLite");
+        webView.addJavascriptInterface(new UIBridge(), "AndroidUI");
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
         webView.loadUrl("file:///android_asset/index.html");
@@ -69,5 +71,26 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void resetAll() { dbHelper.clearAll(); }
+    }
+
+    private class UIBridge {
+        @JavascriptInterface
+        public void setStatusBarColor(final String hexColor, final boolean lightIcons) {
+            runOnUiThread(() -> {
+                try {
+                    int color = Color.parseColor(hexColor);
+                    getWindow().setStatusBarColor(color);
+                    getWindow().setNavigationBarColor(color);
+                    View decor = getWindow().getDecorView();
+                    int flags = decor.getSystemUiVisibility();
+                    if (lightIcons) {
+                        flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    } else {
+                        flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    }
+                    decor.setSystemUiVisibility(flags);
+                } catch (Exception ignored) {}
+            });
+        }
     }
 }
