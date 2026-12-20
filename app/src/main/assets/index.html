@@ -496,9 +496,30 @@
             <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">✕</button>
           </div>
           ${!isEdit ? `
-          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-white/[0.06] mb-3">
-            <button type="button" id="mode-stock" class="py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm transition">📈 股票 / 基金</button>
-            <button type="button" id="mode-passive" class="py-1.5 rounded-xl text-xs font-bold text-slate-400 transition">💼 副业 / 其他被动收入</button>
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-white/[0.06] mb-3">
+            <button type="button" id="mode-stock" class="py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm transition">📈 股票/基金</button>
+            <button type="button" id="mode-deposit" class="py-1.5 rounded-xl text-xs font-bold text-slate-400 transition">🏦 存款/存单</button>
+            <button type="button" id="mode-passive" class="py-1.5 rounded-xl text-xs font-bold text-slate-400 transition">💼 副业/其他</button>
+          </div>
+          <div id="deposit-quick-box" class="hidden mb-3 rounded-2xl bg-amber-500/10 border border-amber-400/20 p-3 space-y-2.5">
+            <p class="text-[11px] font-semibold text-amber-200">一键填充存款模板</p>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-dep-preset="活期/货币基金|1.5|1,2,3,4,5,6,7,8,9,10,11,12" class="px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-400/20 text-amber-100 text-[11px] font-bold transition">活期/货基</button>
+              <button type="button" data-dep-preset="1年期定期存款|1.35|12" class="px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-400/20 text-amber-100 text-[11px] font-bold transition">1年定存</button>
+              <button type="button" data-dep-preset="3年期大额存单|1.9|12" class="px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-400/20 text-amber-100 text-[11px] font-bold transition">3年大额存单</button>
+              <button type="button" data-dep-preset="储蓄国债|2.0|6,12" class="px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-400/20 text-amber-100 text-[11px] font-bold transition">储蓄国债</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <div>
+                <label class="block text-[11px] text-slate-300 mb-1">存入本金（元）</label>
+                <input id="dep-principal" type="number" min="0" step="100" placeholder="如：100000" class="w-full px-3 py-1.5 rounded-xl border border-white/10 bg-[#161e2e] text-slate-100 text-sm font-bold tabular" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-300 mb-1">年化利率（%）</label>
+                <input id="dep-rate" type="number" min="0" max="30" step="0.01" placeholder="如：1.90" class="w-full px-3 py-1.5 rounded-xl border border-white/10 bg-[#161e2e] text-amber-300 text-sm font-bold tabular" />
+              </div>
+            </div>
+            <p id="dep-preview" class="text-[11px] text-amber-200/90 tabular">预计年利息：¥0（月均 ¥0） · 会自动同步至下方表单</p>
           </div>
           <div id="passive-quick-box" class="hidden mb-3">
             <p class="text-[11px] font-semibold text-blue-300 mb-1.5">一键选择被动收入模板</p>
@@ -651,34 +672,82 @@
       }
 
       const modeStock = document.getElementById('mode-stock');
+      const modeDeposit = document.getElementById('mode-deposit');
       const modePassive = document.getElementById('mode-passive');
+      const depositBox = document.getElementById('deposit-quick-box');
       const passiveBox = document.getElementById('passive-quick-box');
       const stockWrap = document.getElementById('stock-search-wrap');
+      const depPrincipal = document.getElementById('dep-principal');
+      const depRate = document.getElementById('dep-rate');
+      const depPreview = document.getElementById('dep-preview');
       const hfShares = document.getElementById('hf-shares');
       const hfCost = document.getElementById('hf-cost');
       const hfPrice = document.getElementById('hf-price');
       const hfDiv = document.getElementById('hf-div');
 
-      function setEntryMode(isPassive) {
+      function syncDepositCalc() {
+        if (!depPrincipal || !depRate) return;
+        const p = Math.max(0, Number(depPrincipal.value || 0));
+        const r = Math.max(0, Number(depRate.value || 0));
+        const annual = p * (r / 100);
+        if (depPreview) {
+          depPreview.textContent = `预计年利息：${fmt(annual, 2)}（月均 ${fmt(annual / 12, 2)}） · 已自动同步至下方表单`;
+        }
+        hfShares.value = '1';
+        hfCost.value = String(p);
+        hfPrice.value = String(p);
+        hfDiv.value = annual > 0 ? annual.toFixed(2) : '';
+        marketSel.value = '存款/债';
+        fxInp.value = '1';
+        if (r > 0) hfCode.value = `${r.toFixed(2)}%`;
+      }
+
+      function setEntryMode(mode) {
         if (!modeStock || !modePassive) return;
-        modeStock.className = `py-1.5 rounded-xl text-xs font-bold transition ${!isPassive ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400'}`;
-        modePassive.className = `py-1.5 rounded-xl text-xs font-bold transition ${isPassive ? 'bg-white text-blue-300 shadow-sm' : 'text-slate-400'}`;
+        const isStock = mode === 'stock';
+        const isDeposit = mode === 'deposit';
+        const isPassive = mode === 'passive';
+        modeStock.className = `py-1.5 rounded-xl text-xs font-bold transition ${isStock ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400'}`;
+        if (modeDeposit) modeDeposit.className = `py-1.5 rounded-xl text-xs font-bold transition ${isDeposit ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-slate-400'}`;
+        modePassive.className = `py-1.5 rounded-xl text-xs font-bold transition ${isPassive ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400'}`;
+        if (depositBox) depositBox.classList.toggle('hidden', !isDeposit);
         if (passiveBox) passiveBox.classList.toggle('hidden', !isPassive);
-        if (stockWrap) stockWrap.classList.toggle('hidden', isPassive);
-        if (isPassive) {
+        if (stockWrap) stockWrap.classList.toggle('hidden', !isStock);
+        if (isDeposit) {
+          marketSel.value = '存款/债';
+          fxInp.value = '1';
+          hfShares.value = '1';
+          if (!hfMonths.value) hfMonths.value = '1,2,3,4,5,6,7,8,9,10,11,12';
+          syncDepositCalc();
+        } else if (isPassive) {
           if (!hfShares.value) hfShares.value = '1';
           if (!hfCost.value) hfCost.value = '0';
           if (!hfPrice.value) hfPrice.value = '0';
           fxInp.value = '1';
           hfMonths.value = '1,2,3,4,5,6,7,8,9,10,11,12';
-          if (!['副业收入', '房租收租', '版权内容', '存款/债'].includes(marketSel.value)) {
+          if (!['副业收入', '房租收租', '版权内容'].includes(marketSel.value)) {
             marketSel.value = '副业收入';
           }
         }
       }
 
-      if (modeStock) modeStock.onclick = () => setEntryMode(false);
-      if (modePassive) modePassive.onclick = () => setEntryMode(true);
+      if (modeStock) modeStock.onclick = () => setEntryMode('stock');
+      if (modeDeposit) modeDeposit.onclick = () => setEntryMode('deposit');
+      if (modePassive) modePassive.onclick = () => setEntryMode('passive');
+      if (depPrincipal) depPrincipal.oninput = syncDepositCalc;
+      if (depRate) depRate.oninput = syncDepositCalc;
+
+      document.querySelectorAll('[data-dep-preset]').forEach((btn) => {
+        btn.onclick = () => {
+          const [nm, rt, mos] = btn.dataset.depPreset.split('|');
+          hfName.value = nm;
+          hfCode.value = `${rt}%`;
+          hfMonths.value = mos;
+          if (depRate) depRate.value = rt;
+          syncDepositCalc();
+          if (depPrincipal) depPrincipal.focus();
+        };
+      });
 
       document.querySelectorAll('[data-p-preset]').forEach((btn) => {
         btn.onclick = () => {
@@ -750,6 +819,10 @@
     }
 
     function openDividendModal(preselectId = '') {
+      const preObj = preselectId ? state.holdings.find((x) => x.id === preselectId) : null;
+      const preMonths = preObj && Array.isArray(preObj.payMonths) && preObj.payMonths.length > 0 ? preObj.payMonths : [6, 12];
+      const preAmt = preObj ? (holdingMetrics(preObj).annualDiv / preMonths.length) : 0;
+      const preAmtVal = preAmt > 0 ? preAmt.toFixed(2) : '';
       openModal(`
         <div class="p-6">
           <div class="flex items-center justify-between mb-4">
@@ -767,7 +840,7 @@
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-semibold text-slate-400 mb-1">实收金额（元）*</label>
-                <input id="df-amount" type="number" min="0.01" step="0.01" required placeholder="500.00" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-base font-extrabold text-blue-300 tabular" />
+                <input id="df-amount" type="number" min="0.01" step="0.01" required value="${preAmtVal}" placeholder="500.00" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-base font-extrabold text-blue-300 tabular" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-400 mb-1">到账日期</label>
@@ -1404,7 +1477,9 @@
                       <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/18 text-blue-300 border border-blue-400/20 font-semibold">${escapeHtml(h.market)}</span>
                     </div>
                     <p class="text-[11px] text-slate-400 mt-1 tabular">
-                      ${['副业收入', '房租收租', '版权内容'].includes(h.market)
+                      ${h.market === '存款/债'
+                        ? `本金 ${fmt(m.valueTotal)} · 年化 ${m.yieldOnPrice.toFixed(2)}% · 月均利息 ${fmt(m.annualDiv / 12)} · 付息月 ${(h.payMonths || []).length === 12 ? '每月' : (h.payMonths || []).join('/')}`
+                        : ['副业收入', '房租收租', '版权内容'].includes(h.market)
                         ? `被动现金流项目 · 月均 ${fmt(m.annualDiv / 12)} · 到账月 ${(h.payMonths || []).length === 12 ? '每月' : (h.payMonths || []).join('/')}`
                         : `${h.shares} 份 · 现价 ${h.price} · 成本 ${h.cost} · 派息月 ${(h.payMonths || []).join('/')}`}
                     </p>
@@ -1416,7 +1491,7 @@
                       <p class="text-sm font-extrabold text-blue-300">${fmt(m.annualDiv)}</p>
                     </div>
                     <div class="text-right">
-                      <p class="text-[11px] text-slate-400">股息率</p>
+                      <p class="text-[11px] text-slate-400">${h.market === '存款/债' ? '年化利率' : '股息率'}</p>
                       <p class="text-sm font-bold">${m.yieldOnPrice.toFixed(2)}%</p>
                     </div>
                     <div class="text-right min-w-[84px]">
@@ -1495,34 +1570,96 @@
     }
 
     function renderDividends(sum) {
+      const plannedRows = state.holdings
+        .map((h) => {
+          const m = holdingMetrics(h);
+          const months = Array.isArray(h.payMonths) && h.payMonths.length > 0 ? h.payMonths : [6, 12];
+          const monthText = months.length >= 12 ? '月月派息' : `${months.join('、')}月`;
+          const perPayout = m.annualDiv / months.length;
+          return { h, m, monthText, perPayout };
+        })
+        .sort((a, b) => b.m.annualDiv - a.m.annualDiv);
+
       return `
         <section class="space-y-4 animate-pop">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="rounded-3xl glass-card p-5 border border-amber-400/20">
+              <p class="text-xs text-amber-200/80">年预计总收息（持仓测算）</p>
+              <p class="text-2xl sm:text-3xl font-extrabold gold-text mt-1 tabular">${fmt(sum.totalAnnualDiv, 2)}</p>
+              <p class="text-[11px] text-slate-400 mt-1 tabular">月均预计 ${fmt(sum.monthlyAvg, 2)}</p>
+            </div>
             <div class="rounded-3xl glass-card p-5">
-              <p class="text-xs text-slate-400">${CURRENT_YEAR} 年已实收股息</p>
-              <p class="text-3xl font-extrabold text-blue-300 mt-1 tabular">${fmt(sum.yearReceived, 2)}</p>
+              <p class="text-xs text-slate-400">${CURRENT_YEAR} 年已实收打卡</p>
+              <p class="text-2xl sm:text-3xl font-extrabold text-blue-300 mt-1 tabular">${fmt(sum.yearReceived, 2)}</p>
+              <p class="text-[11px] text-slate-400 mt-1 tabular">已打卡 ${state.dividends.filter((d) => String(d.date || '').startsWith(String(CURRENT_YEAR))).length} 笔</p>
             </div>
             <div class="rounded-3xl glass-card p-5">
               <p class="text-xs text-slate-400">历史累计实收股息</p>
-              <p class="text-3xl font-extrabold text-slate-50 mt-1 tabular">${fmt(sum.allReceived, 2)}</p>
+              <p class="text-2xl sm:text-3xl font-extrabold text-slate-50 mt-1 tabular">${fmt(sum.allReceived, 2)}</p>
+              <p class="text-[11px] text-slate-400 mt-1 tabular">累计 ${state.dividends.length} 笔</p>
             </div>
           </div>
 
-          <div class="rounded-3xl glass-card divide-y divide-white/[0.06] overflow-hidden">
-            ${state.dividends.length === 0 ? `
-              <div class="p-10 text-center text-sm text-slate-400">暂无实收股息记录，点击右上角「+ 记收息」打卡第一笔到账分红吧</div>
-            ` : state.dividends.map((d) => `
-              <div class="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-white/[0.04]">
-                <div class="min-w-0">
-                  <p class="text-sm font-bold truncate">${escapeHtml(d.holdingName)}</p>
-                  <p class="text-[11px] text-slate-400 tabular">${escapeHtml(d.date)} · ${escapeHtml(d.note || '')}</p>
-                </div>
-                <div class="flex items-center gap-3 shrink-0 tabular">
-                  <span class="text-sm font-extrabold text-blue-300">+${fmt(d.amount, 2)}</span>
-                  <button data-del-div="${d.id}" class="text-[11px] text-slate-500 hover:text-rose-400">删除</button>
-                </div>
+          <div class="rounded-3xl glass-card overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-white/[0.06] flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold">预计收息清单（来自已添加资产）</h2>
+                <p class="text-[11px] text-slate-400 mt-0.5">按各标的当前派息/利率自动汇总，点击「记一笔」可一键转为实收打卡</p>
               </div>
-            `).join('')}
+              <span class="text-xs font-semibold text-amber-300 tabular shrink-0">${plannedRows.length} 项</span>
+            </div>
+            ${plannedRows.length === 0 ? `
+              <div class="p-8 text-center text-sm text-slate-400">还没有添加任何收息资产，点击右上角「+ 资产」录入股票、存款或副业吧</div>
+            ` : `
+              <div class="divide-y divide-white/[0.06]">
+                ${plannedRows.map(({ h, m, monthText, perPayout }) => `
+                  <div class="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-white/[0.04]">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <p class="text-sm font-bold truncate">${escapeHtml(h.name)}</p>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/[0.08] text-slate-300">${escapeHtml(h.market || '其他')}</span>
+                        ${m.isHkTaxApplied ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/20">税后</span>` : ''}
+                      </div>
+                      <p class="text-[11px] text-slate-400 tabular mt-0.5">
+                        ${h.market === '存款/债' ? '年化利率' : '预计股息率'} ${m.yieldOnPrice.toFixed(2)}% · 派息：${monthText} · 单次约 ${fmt(perPayout, 2)}
+                      </p>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0 tabular">
+                      <div class="text-right">
+                        <p class="text-sm font-extrabold text-amber-300">${fmt(m.annualDiv, 2)}</p>
+                        <p class="text-[10px] text-slate-500">年预计</p>
+                      </div>
+                      <button data-rec-div="${h.id}" class="px-2.5 py-1.5 rounded-xl bg-blue-500/18 text-blue-300 border border-blue-400/20 text-xs font-semibold hover:bg-blue-500/28 transition">记一笔</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+
+          <div class="rounded-3xl glass-card overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-white/[0.06] flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold">实收打卡明细</h2>
+              <span class="text-xs font-semibold text-blue-300 tabular">${state.dividends.length} 笔</span>
+            </div>
+            ${state.dividends.length === 0 ? `
+              <div class="p-8 text-center text-sm text-slate-400">暂无实收股息记录，点击上方标的「记一笔」或右上角「+ 收息」打卡第一笔到账分红吧</div>
+            ` : `
+              <div class="divide-y divide-white/[0.06]">
+                ${state.dividends.map((d) => `
+                  <div class="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-white/[0.04]">
+                    <div class="min-w-0">
+                      <p class="text-sm font-bold truncate">${escapeHtml(d.holdingName)}</p>
+                      <p class="text-[11px] text-slate-400 tabular">${escapeHtml(d.date)} · ${escapeHtml(d.note || '')}</p>
+                    </div>
+                    <div class="flex items-center gap-3 shrink-0 tabular">
+                      <span class="text-sm font-extrabold text-blue-300">+${fmt(d.amount, 2)}</span>
+                      <button data-del-div="${d.id}" class="text-[11px] text-slate-500 hover:text-rose-400">删除</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
           </div>
         </section>
       `;
