@@ -11,54 +11,176 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    :root {
+    :root, html[data-theme="obsidian"] {
       --bg-app: #080b12;
-      --bg-card: rgba(17, 24, 39, 0.78);
+      --bg-header: rgba(8, 11, 18, 0.76);
+      --bg-modal: #101624;
+      --bg-input: #161e2e;
+      --bg-card-top: rgba(22, 30, 48, 0.86);
+      --bg-card-bot: rgba(14, 19, 32, 0.86);
+      --glow-1: rgba(59, 130, 246, 0.19);
+      --glow-2: rgba(245, 158, 11, 0.14);
+      --glow-3: rgba(99, 102, 241, 0.10);
       --border: rgba(255, 255, 255, 0.08);
+      --card-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.06);
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
+      --accent-a: #fde68a;
+      --accent-b: #f59e0b;
+      --btn-primary: #2563eb;
+      --chart-income: rgba(59, 130, 246, 0.82);
+      --scheme: dark;
+    }
+    html[data-theme="nebula"] {
+      --bg-app: #0a0816;
+      --bg-header: rgba(10, 8, 22, 0.78);
+      --bg-modal: #151029;
+      --bg-input: #1e173a;
+      --bg-card-top: rgba(30, 22, 58, 0.88);
+      --bg-card-bot: rgba(18, 13, 38, 0.88);
+      --glow-1: rgba(139, 92, 246, 0.24);
+      --glow-2: rgba(236, 72, 153, 0.14);
+      --glow-3: rgba(56, 189, 248, 0.10);
+      --border: rgba(216, 180, 254, 0.12);
+      --card-shadow: 0 20px 50px -24px rgba(7, 4, 20, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --text-main: #f5f3ff;
+      --text-muted: #a78bfa;
+      --accent-a: #f5d0fe;
+      --accent-b: #c084fc;
+      --btn-primary: #7c3aed;
+      --chart-income: rgba(139, 92, 246, 0.85);
+      --scheme: dark;
+    }
+    html[data-theme="amber"] {
+      --bg-app: #100b0b;
+      --bg-header: rgba(16, 11, 11, 0.78);
+      --bg-modal: #1c1312;
+      --bg-input: #261917;
+      --bg-card-top: rgba(38, 24, 22, 0.88);
+      --bg-card-bot: rgba(22, 14, 13, 0.88);
+      --glow-1: rgba(245, 158, 11, 0.22);
+      --glow-2: rgba(244, 63, 94, 0.14);
+      --glow-3: rgba(251, 146, 60, 0.11);
+      --border: rgba(253, 230, 138, 0.12);
+      --card-shadow: 0 20px 50px -24px rgba(10, 4, 2, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      --text-main: #fff7ed;
+      --text-muted: #d6b8a5;
+      --accent-a: #fed7aa;
+      --accent-b: #fb923c;
+      --btn-primary: #d97706;
+      --chart-income: rgba(245, 158, 11, 0.86);
+      --scheme: dark;
+    }
+    html[data-theme="porcelain"] {
+      --bg-app: #f3f6fb;
+      --bg-header: rgba(255, 255, 255, 0.84);
+      --bg-modal: #ffffff;
+      --bg-input: #f1f5f9;
+      --bg-card-top: rgba(255, 255, 255, 0.96);
+      --bg-card-bot: rgba(248, 250, 252, 0.96);
+      --glow-1: rgba(59, 130, 246, 0.12);
+      --glow-2: rgba(245, 158, 11, 0.10);
+      --glow-3: rgba(99, 102, 241, 0.08);
+      --border: rgba(15, 23, 42, 0.09);
+      --card-shadow: 0 14px 34px -22px rgba(15, 23, 42, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --accent-a: #b45309;
+      --accent-b: #d97706;
+      --btn-primary: #2563eb;
+      --chart-income: rgba(37, 99, 235, 0.82);
+      --scheme: light;
     }
     * { box-sizing: border-box; }
     body {
       font-family: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
       background:
-        radial-gradient(60rem 36rem at 8% -10%, rgba(59, 130, 246, 0.18), transparent 60%),
-        radial-gradient(48rem 32rem at 92% 0%, rgba(245, 158, 11, 0.13), transparent 55%),
-        radial-gradient(42rem 28rem at 50% 100%, rgba(99, 102, 241, 0.10), transparent 60%),
+        radial-gradient(60rem 36rem at 8% -10%, var(--glow-1), transparent 60%),
+        radial-gradient(48rem 32rem at 92% 0%, var(--glow-2), transparent 55%),
+        radial-gradient(42rem 28rem at 50% 100%, var(--glow-3), transparent 60%),
         var(--bg-app);
       background-attachment: fixed;
       color: var(--text-main);
       margin: 0;
       -webkit-font-smoothing: antialiased;
       min-height: 100vh;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .app-header {
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border);
+    }
+    .app-mobile-nav {
+      background: var(--bg-header);
+      border-top: 1px solid var(--border);
+    }
+    .app-modal-box {
+      background: var(--bg-modal);
+      border: 1px solid var(--border);
+      color: var(--text-main);
     }
     .glass-card {
-      background: linear-gradient(180deg, rgba(22, 30, 48, 0.86) 0%, rgba(14, 19, 32, 0.86) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      background: linear-gradient(180deg, var(--bg-card-top) 0%, var(--bg-card-bot) 100%);
+      border: 1px solid var(--border);
+      box-shadow: var(--card-shadow);
       backdrop-filter: blur(18px);
+      transition: background 0.25s ease, border-color 0.25s ease;
     }
     .gold-text {
-      background: linear-gradient(90deg, #fde68a 0%, #f59e0b 100%);
+      background: linear-gradient(90deg, var(--accent-a) 0%, var(--accent-b) 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
     }
+    html[data-theme="porcelain"] .text-slate-50,
+    html[data-theme="porcelain"] .text-slate-100,
+    html[data-theme="porcelain"] .text-slate-200 { color: #0f172a !important; }
+    html[data-theme="porcelain"] .text-slate-300 { color: #334155 !important; }
+    html[data-theme="porcelain"] .text-slate-400 { color: #64748b !important; }
+    html[data-theme="porcelain"] .text-blue-200,
+    html[data-theme="porcelain"] .text-blue-300 { color: #1d4ed8 !important; }
+    html[data-theme="porcelain"] .text-amber-200,
+    html[data-theme="porcelain"] .text-amber-200\/80,
+    html[data-theme="porcelain"] .text-amber-300 { color: #b45309 !important; }
+    html[data-theme="porcelain"] .text-rose-200,
+    html[data-theme="porcelain"] .text-rose-300 { color: #be123c !important; }
+    html[data-theme="porcelain"] .bg-\[\#161e2e\],
+    html[data-theme="porcelain"] .bg-\[\#101624\] {
+      background-color: #f1f5f9 !important;
+      color: #0f172a !important;
+    }
+    html[data-theme="porcelain"] .border-white\/10,
+    html[data-theme="porcelain"] .border-white\/\[0\.08\],
+    html[data-theme="porcelain"] .border-white\/\[0\.06\],
+    html[data-theme="porcelain"] .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]) {
+      border-color: rgba(15, 23, 42, 0.09) !important;
+    }
+    html[data-theme="porcelain"] .bg-white\/\[0\.04\],
+    html[data-theme="porcelain"] .bg-white\/\[0\.05\],
+    html[data-theme="porcelain"] .bg-white\/\[0\.06\],
+    html[data-theme="porcelain"] .bg-white\/\[0\.08\] {
+      background-color: rgba(15, 23, 42, 0.05) !important;
+    }
+    html[data-theme="porcelain"] input,
+    html[data-theme="porcelain"] select,
+    html[data-theme="porcelain"] textarea {
+      color-scheme: light;
+    }
+    html[data-theme="nebula"] .bg-\[\#161e2e\] { background-color: #1e173a !important; }
+    html[data-theme="amber"] .bg-\[\#161e2e\] { background-color: #261917 !important; }
+    input, select, textarea { color-scheme: var(--scheme); }
     @keyframes popIn {
       0% { opacity: 0; transform: translateY(8px) scale(0.985); }
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
     .animate-pop { animation: popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both; }
     .tabular { font-variant-numeric: tabular-nums; }
-    input, select, textarea {
-      color-scheme: dark;
-    }
   </style>
 </head>
 <body class="min-h-screen">
   <div class="max-w-5xl mx-auto px-4 sm:px-6 pb-28 md:pb-20">
     <!-- Top Header -->
-    <header class="sticky top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-[#080b12]/72 backdrop-blur-xl border-b border-white/[0.08]">
+    <header class="sticky top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 app-header backdrop-blur-xl">
       <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
         <div class="flex items-center gap-2.5">
           <div class="w-10 h-10 rounded-2xl shadow-sm shrink-0 overflow-hidden">
@@ -98,7 +220,10 @@
         </nav>
 
         <!-- Primary Actions -->
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button id="btn-theme" title="切换皮肤" aria-label="切换皮肤" class="px-2.5 py-1.5 sm:py-2 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-white/[0.12] text-slate-200 text-xs font-bold transition flex items-center gap-1">
+            <span>🎨</span><span class="hidden sm:inline">皮肤</span>
+          </button>
           <button id="btn-add-dividend" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-blue-500/20 hover:text-blue-200 text-slate-200 text-xs font-bold transition">
             + 收息
           </button>
@@ -130,7 +255,7 @@
   </div>
 
   <!-- Mobile Bottom Navigation Bar -->
-  <nav aria-label="手机端底部导航" class="md:hidden fixed bottom-0 left-0 right-0 z-40 px-4 pb-3 pt-2 bg-[#080b12]/80 backdrop-blur-xl border-t border-white/[0.08]">
+  <nav aria-label="手机端底部导航" class="md:hidden fixed bottom-0 left-0 right-0 z-40 px-4 pb-3 pt-2 app-mobile-nav backdrop-blur-xl">
     <div class="grid grid-cols-4 gap-1 bg-white/[0.05] border border-white/[0.08] p-1 rounded-2xl">
       <button data-tab="overview" class="tab-btn-mobile py-2 rounded-xl text-[11px] font-bold flex flex-col items-center gap-0.5 transition">
         <span class="text-sm leading-none">📊</span><span>总览</span>
@@ -149,7 +274,7 @@
 
   <!-- Modal -->
   <div id="modal-root" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
-    <div id="modal-box" class="bg-[#101624] rounded-3xl shadow-2xl border border-white/10 text-slate-50 w-full max-w-md overflow-hidden animate-pop max-h-[90vh] overflow-y-auto"></div>
+    <div id="modal-box" class="app-modal-box rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-pop max-h-[90vh] overflow-y-auto"></div>
   </div>
 
   <!-- Toast -->
@@ -157,7 +282,67 @@
 
   <script>
     const STORAGE_KEY = 'shouxilao_personal_v1';
+    const THEME_KEY = 'beidongweiwang_theme';
     const CURRENT_YEAR = new Date().getFullYear();
+    const THEMES = [
+      { id: 'obsidian', name: '黑曜蓝金', desc: '深曜黑底 · 电光蓝与香槟金', swatch: 'linear-gradient(135deg, #080b12 0%, #1e3a5f 55%, #f59e0b 100%)', ring: '#3b82f6' },
+      { id: 'nebula', name: '星云紫夜', desc: '深靛紫夜 · 极光紫与玫瑰金', swatch: 'linear-gradient(135deg, #0a0816 0%, #5b21b6 55%, #ec4899 100%)', ring: '#a78bfa' },
+      { id: 'amber', name: '琥珀熔金', desc: '暖曜炭灰 · 熔金琥珀与珊瑚橘', swatch: 'linear-gradient(135deg, #100b0b 0%, #92400e 55%, #fb7185 100%)', ring: '#fb923c' },
+      { id: 'porcelain', name: '极简白昼', desc: '浅雾瓷白 · 清爽亮色护眼模式', swatch: 'linear-gradient(135deg, #f8fafc 0%, #dbeafe 55%, #2563eb 100%)', ring: '#2563eb' }
+    ];
+
+    function getCurrentTheme() {
+      try {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved && THEMES.some((t) => t.id === saved)) return saved;
+      } catch (e) {}
+      return 'obsidian';
+    }
+
+    function applyTheme(themeId, rerender = false) {
+      const id = THEMES.some((t) => t.id === themeId) ? themeId : 'obsidian';
+      document.documentElement.setAttribute('data-theme', id);
+      try { localStorage.setItem(THEME_KEY, id); } catch (e) {}
+      if (rerender) render();
+    }
+
+    function openThemeModal() {
+      const cur = getCurrentTheme();
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-lg font-bold">选择界面皮肤</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">切换立即生效，并自动记住你的偏好</p>
+            </div>
+            <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">✕</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            ${THEMES.map((t) => {
+              const active = t.id === cur;
+              return `
+                <button type="button" data-pick-theme="${t.id}" class="text-left p-3 rounded-2xl border transition ${active ? 'border-blue-400 bg-blue-500/10' : 'border-white/10 bg-white/[0.04] hover:bg-white/[0.08]'}">
+                  <div class="h-14 rounded-xl mb-2.5 flex items-end justify-end p-2 border border-white/10" style="background: ${t.swatch};">
+                    ${active ? `<span class="px-1.5 py-0.5 rounded-full bg-black/50 text-white text-[10px] font-bold">当前</span>` : ''}
+                  </div>
+                  <p class="text-sm font-bold leading-tight">${t.name}</p>
+                  <p class="text-[10px] text-slate-400 mt-0.5 leading-snug">${t.desc}</p>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `);
+      document.querySelectorAll('[data-pick-theme]').forEach((b) => {
+        b.onclick = () => {
+          const picked = b.dataset.pickTheme;
+          applyTheme(picked, true);
+          const meta = THEMES.find((x) => x.id === picked);
+          showToast(`已切换为「${meta ? meta.name : picked}」皮肤`, 'info');
+          openThemeModal();
+        };
+      });
+    }
 
     // 内置常用 A股 / 港股（港币）/ 美股（美元）高股息与核心ETF自动补全库（仅补全名称、代码、市场、参考汇率与常用派息月；价格与股息请按实际券商填写）
     const HIGH_DIV_CATALOG = [
@@ -1238,10 +1423,10 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { display: true, position: 'top', align: 'end', labels: { color: '#cbd5e1', boxWidth: 10, font: { size: 11 } } } },
+            plugins: { legend: { display: true, position: 'top', align: 'end', labels: { color: getCurrentTheme() === 'porcelain' ? '#334155' : '#cbd5e1', boxWidth: 10, font: { size: 11 } } } },
             scales: {
-              y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#94a3b8', font: { size: 11 } } },
-              x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 11 } } }
+              y: { beginAtZero: true, grid: { color: getCurrentTheme() === 'porcelain' ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.06)' }, ticks: { color: getCurrentTheme() === 'porcelain' ? '#475569' : '#94a3b8', font: { size: 11 } } },
+              x: { grid: { display: false }, ticks: { color: getCurrentTheme() === 'porcelain' ? '#475569' : '#94a3b8', font: { size: 11 } } }
             }
           }
         });
@@ -1269,7 +1454,7 @@
             plugins: {
               legend: {
                 position: 'bottom',
-                labels: { color: '#cbd5e1', boxWidth: 10, padding: 12, font: { size: 11 } }
+                labels: { color: getCurrentTheme() === 'porcelain' ? '#334155' : '#cbd5e1', boxWidth: 10, padding: 12, font: { size: 11 } }
               }
             }
           }
@@ -1762,6 +1947,8 @@
       });
     }
 
+    document.getElementById('btn-theme').onclick = openThemeModal;
+    applyTheme(getCurrentTheme(), false);
     loadState();
     render();
   </script>
