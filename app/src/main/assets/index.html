@@ -674,118 +674,191 @@
         annualDivPerShare: '', payMonths: [6, 12], currency: 'CNY', fxRate: 1
       };
 
+      const initialMode = isEdit
+        ? (h.market === '存款/债'
+          ? 'deposit'
+          : (['副业收入', '房租收租', '版权内容'].includes(h.market) ? 'passive' : 'stock'))
+        : 'stock';
+      let currentMode = initialMode;
+
+      const initDepPrincipal = initialMode === 'deposit' ? (Number(h.cost) || '') : '';
+      const initDepRate = initialMode === 'deposit' && Number(h.cost) > 0
+        ? ((Number(h.annualDivPerShare) / Number(h.cost)) * 100).toFixed(2)
+        : '';
+      const initPassiveAnnual = initialMode === 'passive' ? (Number(h.annualDivPerShare) || '') : '';
+      const initPassiveVal = initialMode === 'passive' ? (Number(h.price) || 0) : 0;
+      const initMonthsStr = (h.payMonths || (initialMode === 'stock' ? [6, 12] : [1,2,3,4,5,6,7,8,9,10,11,12])).join(',');
+
+      const modalTitle = isEdit
+        ? (initialMode === 'deposit' ? '编辑存款 / 存单' : initialMode === 'passive' ? '编辑副业 / 其他被动收入' : '编辑股票 / ETF 持仓')
+        : '添加资产 / 被动收入';
+
       openModal(`
         <div class="p-6">
           <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-bold">${isEdit ? '编辑资产 / 被动收入' : '添加资产 / 被动收入'}</h3>
+            <h3 class="text-lg font-bold">${modalTitle}</h3>
             <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">✕</button>
           </div>
           ${!isEdit ? `
-          <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-white/[0.06] mb-3">
-            <button type="button" id="mode-stock" class="py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm transition">📈 股票/基金</button>
+          <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-white/[0.06] mb-4">
+            <button type="button" id="mode-stock" class="py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-sm transition">📈 股票/ETF</button>
             <button type="button" id="mode-deposit" class="py-1.5 rounded-xl text-xs font-bold text-slate-400 transition">🏦 存款/存单</button>
             <button type="button" id="mode-passive" class="py-1.5 rounded-xl text-xs font-bold text-slate-400 transition">💼 副业/其他</button>
           </div>
-          <div id="deposit-quick-box" class="hidden mb-3 rounded-2xl bg-amber-500/10 border border-amber-400/20 p-3 space-y-2.5">
-            <p class="text-[11px] font-semibold text-amber-200">一键填充存款模板</p>
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" data-dep-preset="活期/货币基金|1.5|1,2,3,4,5,6,7,8,9,10,11,12" class="px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-400/20 text-amber-100 text-[11px] font-bold transition">活期/货基</button>
-              <button type="button" data-dep-preset="1年期定期存款|1.35|12" class="px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-400/20 text-amber-100 text-[11px] font-bold transition">1年定存</button>
-              <button type="button" data-dep-preset="3年期大额存单|1.9|12" class="px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-400/20 text-amber-100 text-[11px] font-bold transition">3年大额存单</button>
-              <button type="button" data-dep-preset="储蓄国债|2.0|6,12" class="px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-400/20 text-amber-100 text-[11px] font-bold transition">储蓄国债</button>
-            </div>
-            <div class="grid grid-cols-2 gap-2.5 pt-1">
-              <div>
-                <label class="block text-[11px] text-slate-300 mb-1">存入本金（元）</label>
-                <input id="dep-principal" type="number" min="0" step="100" placeholder="如：100000" class="w-full px-3 py-1.5 rounded-xl border border-white/10 bg-[#161e2e] text-slate-100 text-sm font-bold tabular" />
-              </div>
-              <div>
-                <label class="block text-[11px] text-slate-300 mb-1">年化利率（%）</label>
-                <input id="dep-rate" type="number" min="0" max="30" step="0.01" placeholder="如：1.90" class="w-full px-3 py-1.5 rounded-xl border border-white/10 bg-[#161e2e] text-amber-300 text-sm font-bold tabular" />
-              </div>
-            </div>
-            <p id="dep-preview" class="text-[11px] text-amber-200/90 tabular">预计年利息：¥0（月均 ¥0） · 会自动同步至下方表单</p>
-          </div>
-          <div id="passive-quick-box" class="hidden mb-3">
-            <p class="text-[11px] font-semibold text-blue-300 mb-1.5">一键选择被动收入模板</p>
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" data-p-preset="side" class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-500/28 text-blue-800 text-xs font-bold transition">💼 副业收入</button>
-              <button type="button" data-p-preset="rent" class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-500/28 text-blue-800 text-xs font-bold transition">🏠 房租收租</button>
-              <button type="button" data-p-preset="ip" class="px-2.5 py-1.5 rounded-xl bg-violet-500/18 hover:bg-violet-500/28 text-violet-200 border border-violet-400/20 text-xs font-bold transition">📚 版权/课程</button>
-              <button type="button" data-p-preset="deposit" class="px-2.5 py-1.5 rounded-xl bg-amber-500/18 hover:bg-amber-500/28 text-amber-200 border border-amber-400/20 text-xs font-bold transition">🏦 定期存款利息</button>
-            </div>
-          </div>
           ` : ''}
-          <form id="h-form" class="space-y-3.5">
-            ${!isEdit ? `
-            <div id="stock-search-wrap" class="relative">
-              <label class="block text-xs font-semibold text-blue-300 mb-1">快速搜索补全（A股 / 港股 / 美股 共 70+ 只）</label>
-              <input id="hf-search" type="text" placeholder="输入名称、代码或首字母，如 600900 / 00883 / SCHD / 可口可乐" autocomplete="off"
-                class="w-full px-3.5 py-2 rounded-2xl border border-blue-400/30 bg-blue-500/10 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-              <div id="hf-suggest" class="hidden absolute left-0 right-0 top-full mt-1 z-20 max-h-48 overflow-y-auto bg-white rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 shadow-lg divide-y divide-white/[0.06]"></div>
-              <div class="flex flex-wrap gap-1.5 mt-2">
-                ${['600900', '601088', '00883.HK', '00941.HK', 'SCHD', 'O', 'KO'].map((c) => {
-                  const found = HIGH_DIV_CATALOG.find((x) => x.code === c);
-                  return found ? `<button type="button" data-pick-stock="${found.code}" class="px-2 py-0.5 rounded-lg bg-white/[0.06] hover:bg-blue-500/28 hover:text-blue-800 text-[11px] font-semibold transition">${escapeHtml(found.name)}</button>` : '';
-                }).join('')}
+
+          <form id="h-form" class="space-y-3.5" novalidate>
+            <!-- ===== 股票 / ETF 专属表单 ===== -->
+            <div id="sec-stock" class="${initialMode === 'stock' ? '' : 'hidden'} space-y-3.5">
+              ${!isEdit ? `
+              <div id="stock-search-wrap" class="relative">
+                <label class="block text-xs font-semibold text-blue-300 mb-1">快速搜索补全（A股 / 港股 / 美股 共 70+ 只）</label>
+                <input id="hf-search" type="text" placeholder="输入名称、代码或首字母，如 600900 / 00883 / SCHD / 可口可乐" autocomplete="off"
+                  class="w-full px-3.5 py-2 rounded-2xl border border-blue-400/30 bg-blue-500/10 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                <div id="hf-suggest" class="hidden absolute left-0 right-0 top-full mt-1 z-20 max-h-48 overflow-y-auto rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 shadow-lg divide-y divide-white/[0.06]"></div>
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                  ${['600900', '601088', '00883.HK', '00941.HK', 'SCHD', 'O', 'KO'].map((c) => {
+                    const found = HIGH_DIV_CATALOG.find((x) => x.code === c);
+                    return found ? `<button type="button" data-pick-stock="${found.code}" class="px-2 py-0.5 rounded-lg bg-white/[0.06] hover:bg-blue-500/25 hover:text-blue-200 text-[11px] font-semibold transition">${escapeHtml(found.name)}</button>` : '';
+                  }).join('')}
+                </div>
               </div>
+              ` : ''}
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">股票/ETF 简称 *</label>
+                  <input id="hf-name" value="${initialMode === 'stock' ? escapeHtml(h.name) : ''}" placeholder="如：长江电力" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">代码</label>
+                  <input id="hf-code" value="${initialMode === 'stock' ? escapeHtml(h.code) : ''}" placeholder="如：600900" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">市场类别</label>
+                  <select id="hf-market" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 text-sm bg-[#161e2e] text-slate-100">
+                    ${['A股', '港股', '美股', '基金/ETF'].map((mk) => `<option value="${mk}" ${h.market === mk ? 'selected' : ''}>${mk}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">折算汇率（1外币=?人民币）</label>
+                  <input id="hf-fx" type="number" min="0.01" step="0.001" value="${initialMode === 'stock' ? h.fxRate : 1}" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm tabular" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">持有股/份 *</label>
+                  <input id="hf-shares" type="number" min="0" step="0.01" value="${initialMode === 'stock' ? h.shares : ''}" placeholder="1000" class="w-full px-3 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm font-bold tabular" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">成本价 *</label>
+                  <input id="hf-cost" type="number" min="0" step="0.001" value="${initialMode === 'stock' ? h.cost : ''}" placeholder="25.00" class="w-full px-3 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm font-bold tabular" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">当前价 *</label>
+                  <input id="hf-price" type="number" min="0" step="0.001" value="${initialMode === 'stock' ? h.price : ''}" placeholder="28.00" class="w-full px-3 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm font-bold tabular" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">每股年股息 *</label>
+                  <input id="hf-div" type="number" min="0" step="0.0001" value="${initialMode === 'stock' ? h.annualDivPerShare : ''}" placeholder="0.82" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-blue-300 placeholder:text-slate-500 text-sm font-bold tabular" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">派息月份（逗号分隔）</label>
+                  <input id="hf-months" value="${initialMode === 'stock' ? initMonthsStr : '6,12'}" placeholder="如：3,6,9,12" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm tabular" />
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-400">提示：港股可填汇率约 0.92，美股约 7.2，A股保持 1 即可；系统会自动折算为人民币汇总到年度收息日历。</p>
             </div>
-            ` : ''}
-            <div class="grid grid-cols-2 gap-3">
+
+            <!-- ===== 存款 / 存单 专属表单 ===== -->
+            <div id="sec-deposit" class="${initialMode === 'deposit' ? '' : 'hidden'} space-y-3.5">
+              ${!isEdit ? `
+              <div class="rounded-2xl bg-amber-500/10 border border-amber-400/20 p-3">
+                <p class="text-[11px] font-semibold text-amber-200 mb-2">一键填充存款模板</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" data-dep-preset="活期/货币基金|1.50|1,2,3,4,5,6,7,8,9,10,11,12" class="px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-400/20 text-amber-100 text-[11px] font-bold transition">活期/货基</button>
+                  <button type="button" data-dep-preset="1年期定期存款|1.35|12" class="px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-400/20 text-amber-100 text-[11px] font-bold transition">1年定存</button>
+                  <button type="button" data-dep-preset="3年期大额存单|1.90|12" class="px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-400/20 text-amber-100 text-[11px] font-bold transition">3年大额存单</button>
+                  <button type="button" data-dep-preset="储蓄国债|2.00|6,12" class="px-2.5 py-1 rounded-xl bg-white/[0.07] hover:bg-amber-400/20 text-amber-100 text-[11px] font-bold transition">储蓄国债</button>
+                </div>
+              </div>
+              ` : ''}
               <div>
-                <label class="block text-xs font-semibold text-slate-400 mb-1">标的简称 *</label>
-                <input id="hf-name" required value="${escapeHtml(h.name)}" placeholder="如：长江电力" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm" />
+                <label class="block text-xs font-semibold text-slate-400 mb-1">存款名称 *</label>
+                <input id="dep-name" value="${initialMode === 'deposit' ? escapeHtml(h.name) : ''}" placeholder="如：招商银行 3年大额存单" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">存入本金（元）*</label>
+                  <input id="dep-principal" type="number" min="0" step="100" value="${initDepPrincipal}" placeholder="如：100000" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm font-bold tabular" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">年化利率（%）*</label>
+                  <input id="dep-rate" type="number" min="0" max="30" step="0.01" value="${initDepRate}" placeholder="如：1.90" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-amber-300 placeholder:text-slate-500 text-sm font-bold tabular" />
+                </div>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-400 mb-1">代码</label>
-                <input id="hf-code" value="${escapeHtml(h.code)}" placeholder="如：600900" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm" />
+                <label class="block text-xs font-semibold text-slate-400 mb-1">付息月份（逗号分隔）</label>
+                <input id="dep-months" value="${initialMode === 'deposit' ? initMonthsStr : '12'}" placeholder="如：12 或 6,12 或 1,2,3,4,5,6,7,8,9,10,11,12" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm tabular" />
+              </div>
+              <div class="rounded-2xl bg-amber-500/10 border border-amber-400/20 px-3.5 py-2.5">
+                <p id="dep-preview" class="text-xs font-semibold text-amber-200 tabular">预计年利息：¥0.00（月均 ¥0.00）</p>
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <!-- ===== 副业 / 房租 / 版权 专属表单 ===== -->
+            <div id="sec-passive" class="${initialMode === 'passive' ? '' : 'hidden'} space-y-3.5">
+              ${!isEdit ? `
               <div>
-                <label class="block text-xs font-semibold text-slate-400 mb-1">市场/类别</label>
-                <select id="hf-market" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 text-sm bg-[#161e2e] text-slate-100">
-                  ${['A股', '港股', '美股', '基金/ETF', '存款/债', '副业收入', '房租收租', '版权内容'].map((mk) => `<option value="${mk}" ${h.market === mk ? 'selected' : ''}>${mk}</option>`).join('')}
-                </select>
+                <p class="text-[11px] font-semibold text-blue-300 mb-1.5">一键选择收入类型</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" data-p-preset="side" class="px-2.5 py-1.5 rounded-xl bg-blue-500/18 hover:bg-blue-500/28 text-blue-200 border border-blue-400/20 text-xs font-bold transition">💼 副业收入</button>
+                  <button type="button" data-p-preset="rent" class="px-2.5 py-1.5 rounded-xl bg-blue-500/18 hover:bg-blue-500/28 text-blue-200 border border-blue-400/20 text-xs font-bold transition">🏠 房租收租</button>
+                  <button type="button" data-p-preset="ip" class="px-2.5 py-1.5 rounded-xl bg-violet-500/18 hover:bg-violet-500/28 text-violet-200 border border-violet-400/20 text-xs font-bold transition">📚 版权/课程</button>
+                </div>
+              </div>
+              ` : ''}
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">项目名称 *</label>
+                  <input id="pas-name" value="${initialMode === 'passive' ? escapeHtml(h.name) : ''}" placeholder="如：出租房租金 / 副业" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">收入类别</label>
+                  <select id="pas-cat" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 text-sm bg-[#161e2e] text-slate-100">
+                    ${['副业收入', '房租收租', '版权内容'].map((mk) => `<option value="${mk}" ${h.market === mk ? 'selected' : ''}>${mk}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">预计年净收入（元）*</label>
+                  <input id="pas-annual" type="number" min="0" step="100" value="${initPassiveAnnual}" placeholder="如：36000" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-blue-300 placeholder:text-slate-500 text-sm font-bold tabular" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">资产估值/投入（选填）</label>
+                  <input id="pas-val" type="number" min="0" step="1000" value="${initPassiveVal || ''}" placeholder="默认 0" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm font-bold tabular" />
+                </div>
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-400 mb-1">折算汇率（1外币=?人民币）</label>
-                <input id="hf-fx" type="number" min="0.01" step="0.001" value="${h.fxRate}" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm tabular" />
+                <label class="block text-xs font-semibold text-slate-400 mb-1">入账月份（逗号分隔）</label>
+                <input id="pas-months" value="${initialMode === 'passive' ? initMonthsStr : '1,2,3,4,5,6,7,8,9,10,11,12'}" placeholder="默认 1–12 每月入账" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm tabular" />
+              </div>
+              <div class="rounded-2xl bg-blue-500/10 border border-blue-400/20 px-3.5 py-2.5">
+                <p id="pas-preview" class="text-xs font-semibold text-blue-200 tabular">预计月均净收入：¥0.00</p>
               </div>
             </div>
-
-            <div class="grid grid-cols-3 gap-2.5">
-              <div>
-                <label class="block text-xs font-semibold text-slate-400 mb-1">持有股/份 *</label>
-                <input id="hf-shares" type="number" min="0" step="0.01" required value="${h.shares}" placeholder="1000" class="w-full px-3 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm font-bold tabular" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-400 mb-1">成本价 *</label>
-                <input id="hf-cost" type="number" min="0" step="0.001" required value="${h.cost}" placeholder="25.00" class="w-full px-3 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm font-bold tabular" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-400 mb-1">当前价 *</label>
-                <input id="hf-price" type="number" min="0" step="0.001" required value="${h.price}" placeholder="28.00" class="w-full px-3 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm font-bold tabular" />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-slate-400 mb-1">年股息 / 年收入 *</label>
-                <input id="hf-div" type="number" min="0" step="0.0001" required value="${h.annualDivPerShare}" placeholder="0.82" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm font-bold tabular text-blue-300" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-400 mb-1">派息月份（逗号分隔）</label>
-                <input id="hf-months" value="${(h.payMonths || [6, 12]).join(',')}" placeholder="如：3,6,9,12" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm tabular" />
-              </div>
-            </div>
-
-            <p class="text-[11px] text-slate-400">提示：港股可填汇率约 0.92，美股约 7.2，A股保持 1 即可；系统会自动折算为人民币汇总到年度收息日历。</p>
 
             <div class="flex gap-2 pt-2">
-              ${isEdit ? `<button type="button" id="btn-del-h" class="px-4 py-2.5 rounded-2xl bg-rose-500/18 text-rose-300 border border-rose-400/20 font-semibold text-sm hover:bg-rose-500/28">删除</button>` : `<button type="button" data-close-modal class="flex-1 py-2.5 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 font-semibold text-sm text-slate-400">取消</button>`}
-              <button type="submit" class="flex-1 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-500 text-white font-semibold text-sm hover:opacity-90">保存持仓</button>
+              ${isEdit ? `<button type="button" id="btn-del-h" class="px-4 py-2.5 rounded-2xl bg-rose-500/18 text-rose-300 border border-rose-400/20 font-semibold text-sm hover:bg-rose-500/28">删除</button>` : `<button type="button" data-close-modal class="flex-1 py-2.5 rounded-2xl border border-white/10 bg-[#161e2e] font-semibold text-sm text-slate-400">取消</button>`}
+              <button type="submit" id="btn-save-h" class="flex-1 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-500 text-white font-semibold text-sm hover:opacity-90">保存持仓</button>
             </div>
           </form>
         </div>
@@ -798,6 +871,48 @@
       const hfMonths = document.getElementById('hf-months');
       const hfSearch = document.getElementById('hf-search');
       const hfSuggest = document.getElementById('hf-suggest');
+      const secStock = document.getElementById('sec-stock');
+      const secDeposit = document.getElementById('sec-deposit');
+      const secPassive = document.getElementById('sec-passive');
+      const btnSaveH = document.getElementById('btn-save-h');
+
+      const depName = document.getElementById('dep-name');
+      const depPrincipal = document.getElementById('dep-principal');
+      const depRate = document.getElementById('dep-rate');
+      const depMonths = document.getElementById('dep-months');
+      const depPreview = document.getElementById('dep-preview');
+
+      const pasName = document.getElementById('pas-name');
+      const pasCat = document.getElementById('pas-cat');
+      const pasAnnual = document.getElementById('pas-annual');
+      const pasVal = document.getElementById('pas-val');
+      const pasMonths = document.getElementById('pas-months');
+      const pasPreview = document.getElementById('pas-preview');
+
+      function updateSaveBtnLabel(mode) {
+        if (!btnSaveH) return;
+        btnSaveH.textContent = mode === 'deposit' ? '保存存款' : mode === 'passive' ? '保存被动收入' : '保存持仓';
+      }
+      updateSaveBtnLabel(initialMode);
+
+      function syncDepositCalc() {
+        if (!depPrincipal || !depRate || !depPreview) return;
+        const p = Math.max(0, Number(depPrincipal.value || 0));
+        const r = Math.max(0, Number(depRate.value || 0));
+        const annual = p * (r / 100);
+        depPreview.textContent = `预计年利息：${fmt(annual, 2)}（月均 ${fmt(annual / 12, 2)}）`;
+      }
+      syncDepositCalc();
+      if (depPrincipal) depPrincipal.oninput = syncDepositCalc;
+      if (depRate) depRate.oninput = syncDepositCalc;
+
+      function syncPassiveCalc() {
+        if (!pasAnnual || !pasPreview) return;
+        const annual = Math.max(0, Number(pasAnnual.value || 0));
+        pasPreview.textContent = `预计月均净收入：${fmt(annual / 12, 2)}`;
+      }
+      syncPassiveCalc();
+      if (pasAnnual) pasAnnual.oninput = syncPassiveCalc;
 
       function applyCatalogStock(stock) {
         if (!stock) return;
@@ -833,7 +948,7 @@
             hfSuggest.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-slate-400">未匹配到预设标的，可直接下方手动填写</div>`;
           } else {
             hfSuggest.innerHTML = matches.map((item) => `
-              <button type="button" data-sug-code="${item.code}" class="w-full text-left px-3.5 py-2.5 hover:bg-blue-50 flex items-center justify-between gap-2 transition">
+              <button type="button" data-sug-code="${item.code}" class="w-full text-left px-3.5 py-2.5 hover:bg-blue-500/15 flex items-center justify-between gap-2 transition">
                 <div>
                   <span class="text-sm font-bold text-slate-50">${escapeHtml(item.name)}</span>
                   <span class="text-[11px] text-slate-400 ml-1.5 tabular">${escapeHtml(item.code)}</span>
@@ -848,119 +963,64 @@
           });
         });
       }
+
       if (!isEdit) {
         marketSel.onchange = () => {
           if (marketSel.value === '港股' && Number(fxInp.value) === 1) fxInp.value = '0.92';
           if (marketSel.value === '美股' && Number(fxInp.value) === 1) fxInp.value = '7.2';
-          if (marketSel.value === 'A股' || marketSel.value === '存款/债') fxInp.value = '1';
+          if (marketSel.value === 'A股') fxInp.value = '1';
         };
       }
 
       const modeStock = document.getElementById('mode-stock');
       const modeDeposit = document.getElementById('mode-deposit');
       const modePassive = document.getElementById('mode-passive');
-      const depositBox = document.getElementById('deposit-quick-box');
-      const passiveBox = document.getElementById('passive-quick-box');
-      const stockWrap = document.getElementById('stock-search-wrap');
-      const depPrincipal = document.getElementById('dep-principal');
-      const depRate = document.getElementById('dep-rate');
-      const depPreview = document.getElementById('dep-preview');
-      const hfShares = document.getElementById('hf-shares');
-      const hfCost = document.getElementById('hf-cost');
-      const hfPrice = document.getElementById('hf-price');
-      const hfDiv = document.getElementById('hf-div');
-
-      function syncDepositCalc() {
-        if (!depPrincipal || !depRate) return;
-        const p = Math.max(0, Number(depPrincipal.value || 0));
-        const r = Math.max(0, Number(depRate.value || 0));
-        const annual = p * (r / 100);
-        if (depPreview) {
-          depPreview.textContent = `预计年利息：${fmt(annual, 2)}（月均 ${fmt(annual / 12, 2)}） · 已自动同步至下方表单`;
-        }
-        hfShares.value = '1';
-        hfCost.value = String(p);
-        hfPrice.value = String(p);
-        hfDiv.value = annual > 0 ? annual.toFixed(2) : '';
-        marketSel.value = '存款/债';
-        fxInp.value = '1';
-        if (r > 0) hfCode.value = `${r.toFixed(2)}%`;
-      }
 
       function setEntryMode(mode) {
-        if (!modeStock || !modePassive) return;
+        currentMode = mode;
         const isStock = mode === 'stock';
         const isDeposit = mode === 'deposit';
         const isPassive = mode === 'passive';
-        modeStock.className = `py-1.5 rounded-xl text-xs font-bold transition ${isStock ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400'}`;
+        if (modeStock) modeStock.className = `py-1.5 rounded-xl text-xs font-bold transition ${isStock ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400'}`;
         if (modeDeposit) modeDeposit.className = `py-1.5 rounded-xl text-xs font-bold transition ${isDeposit ? 'bg-amber-500 text-slate-950 shadow-sm' : 'text-slate-400'}`;
-        modePassive.className = `py-1.5 rounded-xl text-xs font-bold transition ${isPassive ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400'}`;
-        if (depositBox) depositBox.classList.toggle('hidden', !isDeposit);
-        if (passiveBox) passiveBox.classList.toggle('hidden', !isPassive);
-        if (stockWrap) stockWrap.classList.toggle('hidden', !isStock);
-        if (isDeposit) {
-          marketSel.value = '存款/债';
-          fxInp.value = '1';
-          hfShares.value = '1';
-          if (!hfMonths.value) hfMonths.value = '1,2,3,4,5,6,7,8,9,10,11,12';
-          syncDepositCalc();
-        } else if (isPassive) {
-          if (!hfShares.value) hfShares.value = '1';
-          if (!hfCost.value) hfCost.value = '0';
-          if (!hfPrice.value) hfPrice.value = '0';
-          fxInp.value = '1';
-          hfMonths.value = '1,2,3,4,5,6,7,8,9,10,11,12';
-          if (!['副业收入', '房租收租', '版权内容'].includes(marketSel.value)) {
-            marketSel.value = '副业收入';
-          }
-        }
+        if (modePassive) modePassive.className = `py-1.5 rounded-xl text-xs font-bold transition ${isPassive ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400'}`;
+        if (secStock) secStock.classList.toggle('hidden', !isStock);
+        if (secDeposit) secDeposit.classList.toggle('hidden', !isDeposit);
+        if (secPassive) secPassive.classList.toggle('hidden', !isPassive);
+        updateSaveBtnLabel(mode);
       }
 
       if (modeStock) modeStock.onclick = () => setEntryMode('stock');
       if (modeDeposit) modeDeposit.onclick = () => setEntryMode('deposit');
       if (modePassive) modePassive.onclick = () => setEntryMode('passive');
-      if (depPrincipal) depPrincipal.oninput = syncDepositCalc;
-      if (depRate) depRate.oninput = syncDepositCalc;
 
       document.querySelectorAll('[data-dep-preset]').forEach((btn) => {
         btn.onclick = () => {
           const [nm, rt, mos] = btn.dataset.depPreset.split('|');
-          hfName.value = nm;
-          hfCode.value = `${rt}%`;
-          hfMonths.value = mos;
-          if (depRate) depRate.value = rt;
+          depName.value = nm;
+          depRate.value = rt;
+          depMonths.value = mos;
           syncDepositCalc();
-          if (depPrincipal) depPrincipal.focus();
+          depPrincipal.focus();
         };
       });
 
       document.querySelectorAll('[data-p-preset]').forEach((btn) => {
         btn.onclick = () => {
           const t = btn.dataset.pPreset;
-          hfShares.value = '1';
-          hfCost.value = '0';
-          hfPrice.value = '0';
-          fxInp.value = '1';
-          hfMonths.value = '1,2,3,4,5,6,7,8,9,10,11,12';
+          pasMonths.value = '1,2,3,4,5,6,7,8,9,10,11,12';
           if (t === 'side') {
-            hfName.value = '副业被动收入';
-            hfCode.value = '副业';
-            marketSel.value = '副业收入';
+            pasName.value = '副业被动收入';
+            pasCat.value = '副业收入';
           } else if (t === 'rent') {
-            hfName.value = '出租房租金收入';
-            hfCode.value = '租金';
-            marketSel.value = '房租收租';
-          } else if (t === 'ip') {
-            hfName.value = '课程/专栏/版权分成';
-            hfCode.value = '版权';
-            marketSel.value = '版权内容';
+            pasName.value = '出租房租金收入';
+            pasCat.value = '房租收租';
           } else {
-            hfName.value = '定期存款/大额存单';
-            hfCode.value = '存款';
-            marketSel.value = '存款/债';
+            pasName.value = '课程/专栏/版权分成';
+            pasCat.value = '版权内容';
           }
-          hfDiv.focus();
-          showToast('请在「每股年股息」填入全年预计净收入（元），或成本/现价填入本金', 'info');
+          pasAnnual.focus();
+          showToast('请填入全年预计净收入（元）', 'info');
         };
       });
 
@@ -977,19 +1037,67 @@
 
       document.getElementById('h-form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const data = {
-          id: isEdit ? existing.id : 'h' + Date.now() + Math.random().toString(16).slice(2, 5),
-          name: document.getElementById('hf-name').value.trim(),
-          code: document.getElementById('hf-code').value.trim() || '-',
-          market: marketSel.value,
-          fxRate: Math.max(0.01, Number(fxInp.value || 1)),
-          shares: Math.max(0, Number(document.getElementById('hf-shares').value || 0)),
-          cost: Math.max(0, Number(document.getElementById('hf-cost').value || 0)),
-          price: Math.max(0, Number(document.getElementById('hf-price').value || 0)),
-          annualDivPerShare: Math.max(0, Number(document.getElementById('hf-div').value || 0)),
-          payMonths: parseMonths(document.getElementById('hf-months').value)
-        };
-        if (!data.name) return;
+        let data = null;
+
+        if (currentMode === 'deposit') {
+          const name = (depName.value || '').trim();
+          const principal = Math.max(0, Number(depPrincipal.value || 0));
+          const rate = Math.max(0, Number(depRate.value || 0));
+          if (!name) { showToast('请填写存款名称', 'warn'); depName.focus(); return; }
+          if (principal <= 0) { showToast('请填写存入本金', 'warn'); depPrincipal.focus(); return; }
+          data = {
+            id: isEdit ? existing.id : 'h' + Date.now() + Math.random().toString(16).slice(2, 5),
+            name,
+            code: rate > 0 ? `${rate.toFixed(2)}%` : '存款',
+            market: '存款/债',
+            fxRate: 1,
+            shares: 1,
+            cost: principal,
+            price: principal,
+            annualDivPerShare: Number((principal * rate / 100).toFixed(2)),
+            payMonths: parseMonths(depMonths.value || '12')
+          };
+        } else if (currentMode === 'passive') {
+          const name = (pasName.value || '').trim();
+          const annual = Math.max(0, Number(pasAnnual.value || 0));
+          const val = Math.max(0, Number(pasVal.value || 0));
+          const cat = pasCat.value || '副业收入';
+          const shortCode = cat === '房租收租' ? '租金' : cat === '版权内容' ? '版权' : '副业';
+          if (!name) { showToast('请填写项目名称', 'warn'); pasName.focus(); return; }
+          data = {
+            id: isEdit ? existing.id : 'h' + Date.now() + Math.random().toString(16).slice(2, 5),
+            name,
+            code: shortCode,
+            market: cat,
+            fxRate: 1,
+            shares: 1,
+            cost: val,
+            price: val,
+            annualDivPerShare: annual,
+            payMonths: parseMonths(pasMonths.value || '1,2,3,4,5,6,7,8,9,10,11,12')
+          };
+        } else {
+          const name = (hfName.value || '').trim();
+          const shares = Math.max(0, Number(document.getElementById('hf-shares').value || 0));
+          const cost = Math.max(0, Number(document.getElementById('hf-cost').value || 0));
+          const price = Math.max(0, Number(document.getElementById('hf-price').value || 0));
+          const annualDiv = Math.max(0, Number(document.getElementById('hf-div').value || 0));
+          if (!name) { showToast('请填写股票/ETF 简称', 'warn'); hfName.focus(); return; }
+          if (shares <= 0) { showToast('请填写持有股/份数量', 'warn'); document.getElementById('hf-shares').focus(); return; }
+          data = {
+            id: isEdit ? existing.id : 'h' + Date.now() + Math.random().toString(16).slice(2, 5),
+            name,
+            code: (hfCode.value || '').trim() || '-',
+            market: marketSel.value,
+            fxRate: Math.max(0.01, Number(fxInp.value || 1)),
+            shares,
+            cost,
+            price,
+            annualDivPerShare: annualDiv,
+            payMonths: parseMonths(hfMonths.value)
+          };
+        }
+
         if (isEdit) {
           const idx = state.holdings.findIndex((x) => x.id === existing.id);
           if (idx !== -1) state.holdings[idx] = data;
