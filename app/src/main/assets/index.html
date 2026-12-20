@@ -516,6 +516,23 @@
       return new Date().toISOString().slice(0, 10);
     }
 
+    function getLiabilityMonths(l) {
+      if (!l || ['生活用费', '订阅服务'].includes(l.category)) return 0;
+      if (Number(l.repayMonths) > 0) return Math.round(Number(l.repayMonths));
+      if (Number(l.repayYears) > 0) return Math.round(Number(l.repayYears) * 12);
+      return 0;
+    }
+
+    function formatRepayTerm(months) {
+      const m = Math.round(Number(months) || 0);
+      if (m <= 0) return '';
+      const y = Math.floor(m / 12);
+      const rem = m % 12;
+      if (y === 0) return `${m} 个月`;
+      if (rem === 0) return `${m} 个月（${y} 年）`;
+      return `${m} 个月（${y} 年 ${rem} 个月）`;
+    }
+
     function showToast(msg, type = 'ok') {
       const root = document.getElementById('toast-root');
       const cls = type === 'warn' ? 'bg-amber-600 text-white' : type === 'info' ? 'bg-blue-600 text-white' : 'bg-gradient-to-r from-blue-600 to-indigo-500 text-white';
@@ -682,6 +699,11 @@
       const refYield = avgYield > 0 ? avgYield : (Number(state.expectedYieldPct) || 4.5);
       const activeMonthly = Number(state.activeMonthlyIncome) || 0;
       const activeAnnual = activeMonthly * 12;
+      const annualGrossIncome = activeAnnual + totalAnnualDiv;
+      const annualSurplus = annualGrossIncome - totalAnnualOutflow;
+      const monthlySurplus = annualSurplus / 12;
+      const annualInvest = (Number(state.monthlyInvest) || 0) * 12;
+      const annualSurplusAfterInvest = annualSurplus - annualInvest;
       const monthlyInvest = Number(state.monthlyInvest) || 0;
       const simYield = (Number(state.expectedYieldPct) || refYield || 4.5) / 100;
       const replacePct = activeAnnual > 0 ? (totalAnnualDiv / activeAnnual) * 100 : 0;
@@ -708,7 +730,7 @@
       return {
         totalValue, totalCost, totalAnnualDiv, pnl, pnlPct, avgYield, avgYieldOnCost, monthlyAvg, monthly, byMarket, yearReceived, allReceived,
         totalLiabilityPrincipal, totalAnnualOutflow, monthlyOut, netAnnualCashFlow, netMonthlyCashFlow, coveragePct, refYield,
-        activeMonthly, activeAnnual, monthlyInvest, replacePct, monthsToCross
+        activeMonthly, activeAnnual, monthlyInvest, annualGrossIncome, annualSurplus, monthlySurplus, annualInvest, annualSurplusAfterInvest, replacePct, monthsToCross
       };
     }
 
@@ -1245,8 +1267,10 @@
     function openLiabilityModal(existing = null) {
       const isEdit = Boolean(existing);
       const l = existing || {
-        name: '', category: '车辆', principal: '', monthlyCost: '', payMonths: [1,2,3,4,5,6,7,8,9,10,11,12], note: ''
+        name: '', category: '车辆', principal: '', repayYears: '', monthlyCost: '', payMonths: [1,2,3,4,5,6,7,8,9,10,11,12], note: ''
       };
+      const initNoTerm = ['生活用费', '订阅服务'].includes(l.category);
+      const initMonths = getLiabilityMonths(l);
       openModal(`
         <div class="p-6">
           <div class="flex items-center justify-between mb-3">
@@ -1258,7 +1282,8 @@
           <div class="flex flex-wrap gap-1.5 mb-3">
             <button type="button" data-l-preset="car" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-500/28 text-rose-300 text-xs font-bold transition">🚗 买车养车模板</button>
             <button type="button" data-l-preset="house" class="px-2.5 py-1.5 rounded-xl bg-amber-500/18 hover:bg-amber-500/28 text-amber-200 border border-amber-400/20 text-xs font-bold transition">🏠 买房按揭+物业</button>
-            <button type="button" data-l-preset="sub" class="px-2.5 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] text-slate-200 text-xs font-bold transition">📱 固定订阅/分期</button>
+            <button type="button" data-l-preset="sub" class="px-2.5 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] text-slate-200 text-xs font-bold transition">📱 固定订阅</button>
+            <button type="button" data-l-preset="living" class="px-2.5 py-1.5 rounded-xl bg-blue-500/18 hover:bg-blue-500/28 text-blue-200 border border-blue-400/20 text-xs font-bold transition">🛒 生活用费</button>
           </div>
           ` : ''}
           <form id="l-form" class="space-y-3.5">
@@ -1270,7 +1295,7 @@
               <div>
                 <label class="block text-xs font-semibold text-slate-400 mb-1">类别</label>
                 <select id="lf-cat" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 text-sm bg-[#161e2e] text-slate-100">
-                  ${['车辆', '房产', '贷款分期', '订阅服务', '其他'].map((c) => `<option value="${c}" ${l.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                  ${['车辆', '房产', '贷款分期', '订阅服务', '生活用费', '其他'].map((c) => `<option value="${c}" ${l.category === c ? 'selected' : ''}>${c}</option>`).join('')}
                 </select>
               </div>
             </div>
@@ -1283,6 +1308,11 @@
                 <label class="block text-xs font-semibold text-slate-400 mb-1">剩余本金/待还（可选）</label>
                 <input id="lf-principal" type="number" min="0" step="1" value="${l.principal}" placeholder="0" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm font-bold tabular" />
               </div>
+            </div>
+            <div id="lf-years-wrap" class="${initNoTerm ? 'hidden' : ''}">
+              <label class="block text-xs font-semibold text-slate-400 mb-1">偿还期限（按月，选填）</label>
+              <input id="lf-years" type="number" min="0" max="600" step="1" value="${initMonths > 0 ? initMonths : ''}" placeholder="如：36（3年）或 240（20年），留空为长期" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-amber-300 placeholder:text-slate-500 text-sm font-bold tabular" />
+              <p id="lf-term-preview" class="text-[11px] text-amber-200/80 mt-1 tabular"></p>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-400 mb-1">扣款/缴费月份（逗号分隔，1-12 全填表示每月）</label>
@@ -1300,25 +1330,58 @@
         </div>
       `);
 
+      const lfCat = document.getElementById('lf-cat');
+      const lfYearsWrap = document.getElementById('lf-years-wrap');
+      const lfYears = document.getElementById('lf-years');
+      const lfTermPreview = document.getElementById('lf-term-preview');
+      const lfMonthly = document.getElementById('lf-monthly');
+      function updateTermPreview() {
+        if (!lfTermPreview || !lfYears) return;
+        const mos = Math.max(0, Math.round(Number(lfYears.value || 0)));
+        const mc = Math.max(0, Number((lfMonthly && lfMonthly.value) || 0));
+        if (mos <= 0) {
+          lfTermPreview.textContent = '';
+          return;
+        }
+        const total = mos * mc;
+        lfTermPreview.textContent = `折合 ${formatRepayTerm(mos)}${mc > 0 ? ` · 期间总支出约 ${fmt(total)}` : ''}`;
+      }
+      function syncTermVisibility() {
+        const noTerm = ['生活用费', '订阅服务'].includes(lfCat.value);
+        if (lfYearsWrap) lfYearsWrap.classList.toggle('hidden', noTerm);
+        if (noTerm && lfYears) lfYears.value = '';
+        updateTermPreview();
+      }
+      if (lfCat) lfCat.onchange = syncTermVisibility;
+      if (lfYears) lfYears.oninput = updateTermPreview;
+      if (lfMonthly) lfMonthly.oninput = updateTermPreview;
+      updateTermPreview();
+
       document.querySelectorAll('[data-l-preset]').forEach((btn) => {
         btn.onclick = () => {
           const p = btn.dataset.lPreset;
           if (p === 'car') {
             document.getElementById('lf-name').value = '私家车长期维护（负现金流）';
-            document.getElementById('lf-cat').value = '车辆';
+            lfCat.value = '车辆';
             document.getElementById('lf-months').value = '1,2,3,4,5,6,7,8,9,10,11,12';
             document.getElementById('lf-note').value = '油电费 + 停车 + 保险分摊 + 保养年检（请填写你的实际月均成本）';
           } else if (p === 'house') {
             document.getElementById('lf-name').value = '自住房按揭与物业（负现金流）';
-            document.getElementById('lf-cat').value = '房产';
+            lfCat.value = '房产';
             document.getElementById('lf-months').value = '1,2,3,4,5,6,7,8,9,10,11,12';
             document.getElementById('lf-note').value = '房贷月供 + 物业费 + 维修/取暖（请填写你的实际月均成本与待还本金）';
-          } else {
-            document.getElementById('lf-name').value = '固定订阅与分期';
-            document.getElementById('lf-cat').value = '订阅服务';
+          } else if (p === 'living') {
+            document.getElementById('lf-name').value = '日常固定生活费';
+            lfCat.value = '生活用费';
             document.getElementById('lf-months').value = '1,2,3,4,5,6,7,8,9,10,11,12';
-            document.getElementById('lf-note').value = '宽带、会员、云服务等持续扣款';
+            document.getElementById('lf-note').value = '餐饮、水电燃气、通勤与日用品等长期开支（无需偿还年限）';
+          } else {
+            document.getElementById('lf-name').value = '固定订阅服务';
+            lfCat.value = '订阅服务';
+            document.getElementById('lf-months').value = '1,2,3,4,5,6,7,8,9,10,11,12';
+            document.getElementById('lf-note').value = '宽带、会员、云服务等持续扣款（无需偿还年限）';
           }
+          syncTermVisibility();
           document.getElementById('lf-monthly').focus();
         };
       });
@@ -1342,6 +1405,8 @@
           category: document.getElementById('lf-cat').value,
           monthlyCost: Math.max(0, Number(document.getElementById('lf-monthly').value || 0)),
           principal: Math.max(0, Number(document.getElementById('lf-principal').value || 0)),
+          repayMonths: ['生活用费', '订阅服务'].includes(document.getElementById('lf-cat').value) ? 0 : Math.max(0, Math.round(Number((document.getElementById('lf-years') || {}).value || 0))),
+          repayYears: ['生活用费', '订阅服务'].includes(document.getElementById('lf-cat').value) ? 0 : Number((Math.max(0, Math.round(Number((document.getElementById('lf-years') || {}).value || 0))) / 12).toFixed(4)),
           payMonths: parseMonths(document.getElementById('lf-months').value),
           note: document.getElementById('lf-note').value.trim()
         };
@@ -1707,6 +1772,44 @@
           </div>
         </section>
 
+        <!-- Estimated Annual Surplus Card -->
+        <section class="rounded-3xl glass-card p-5 animate-pop">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div>
+              <h2 class="text-sm font-bold flex items-center gap-2">
+                <span>💎</span> 预估一年盈余
+              </h2>
+              <p class="text-[11px] text-slate-400 mt-0.5 tabular">
+                主动年薪 ${fmt(sum.activeAnnual)} + 被动收息 ${fmt(sum.totalAnnualDiv)} − 负债维护 ${fmt(sum.totalAnnualOutflow)}
+              </p>
+            </div>
+            <div class="text-right tabular">
+              <p class="text-2xl sm:text-3xl font-extrabold ${sum.annualSurplus >= 0 ? 'gold-text' : 'text-rose-400'}">
+                ${sum.annualSurplus >= 0 ? '+' : '-'}${fmt(Math.abs(sum.annualSurplus))}
+              </p>
+              <p class="text-[11px] text-slate-400">月均 ${sum.monthlySurplus >= 0 ? '+' : '-'}${fmt(Math.abs(sum.monthlySurplus))}</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular">
+            <div class="rounded-2xl bg-white/[0.04] border border-white/[0.06] px-3 py-2.5">
+              <p class="text-slate-400 text-[11px]">年总收入</p>
+              <p class="text-sm font-extrabold text-blue-300 mt-0.5">+${fmt(sum.annualGrossIncome)}</p>
+            </div>
+            <div class="rounded-2xl bg-white/[0.04] border border-white/[0.06] px-3 py-2.5">
+              <p class="text-slate-400 text-[11px]">年负债支出</p>
+              <p class="text-sm font-extrabold text-rose-300 mt-0.5">-${fmt(sum.totalAnnualOutflow)}</p>
+            </div>
+            <div class="rounded-2xl bg-white/[0.04] border border-white/[0.06] px-3 py-2.5">
+              <p class="text-slate-400 text-[11px]">年定投计划</p>
+              <p class="text-sm font-extrabold text-slate-100 mt-0.5">${fmt(sum.annualInvest)}</p>
+            </div>
+            <div class="rounded-2xl bg-white/[0.04] border border-white/[0.06] px-3 py-2.5">
+              <p class="text-slate-400 text-[11px]">定投后年结余</p>
+              <p class="text-sm font-extrabold mt-0.5 ${sum.annualSurplusAfterInvest >= 0 ? 'text-amber-300' : 'text-rose-400'}">${sum.annualSurplusAfterInvest >= 0 ? '+' : '-'}${fmt(Math.abs(sum.annualSurplusAfterInvest))}</p>
+            </div>
+          </div>
+        </section>
+
 
         <!-- Active vs Passive Crossover Card -->
         ${(() => {
@@ -1904,9 +2007,12 @@
                     <div class="flex items-center gap-1.5 flex-wrap">
                       <span class="text-sm font-bold">${escapeHtml(l.name)}</span>
                       <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/18 text-rose-300 border border-rose-400/20 font-semibold">${escapeHtml(l.category)}</span>
+                      ${getLiabilityMonths(l) > 0
+                        ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/18 text-amber-300 border border-amber-400/20 font-semibold tabular">偿还 ${formatRepayTerm(getLiabilityMonths(l))}</span>`
+                        : `<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-slate-400 font-semibold">长期持续</span>`}
                     </div>
                     <p class="text-[11px] text-slate-400 mt-1 tabular">
-                      ${l.principal > 0 ? `待还/本金 ${fmt(l.principal)} · ` : ''}扣款月 ${(l.payMonths || []).length === 12 ? '每月' : (l.payMonths || []).join('/')} ${l.note ? '· ' + escapeHtml(l.note) : ''}
+                      ${l.principal > 0 ? `待还/本金 ${fmt(l.principal)} · ` : ''}${getLiabilityMonths(l) > 0 ? `预计期间总支出 ${fmt((Number(l.monthlyCost) || 0) * getLiabilityMonths(l))} · ` : ''}扣款月 ${(l.payMonths || []).length === 12 ? '每月' : (l.payMonths || []).join('/')} ${l.note ? '· ' + escapeHtml(l.note) : ''}
                     </p>
                   </div>
                   <div class="flex flex-wrap items-center gap-4 sm:gap-6 ml-auto tabular">

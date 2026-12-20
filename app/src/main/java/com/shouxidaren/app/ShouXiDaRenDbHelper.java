@@ -17,7 +17,7 @@ import org.json.JSONObject;
 public class ShouXiDaRenDbHelper extends SQLiteOpenHelper {
 
     public static final String DB_NAME = "shouxidaren.db";
-    public static final int DB_VERSION = 2;
+    public static final int DB_VERSION = 3;
 
     public ShouXiDaRenDbHelper(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -59,7 +59,8 @@ public class ShouXiDaRenDbHelper extends SQLiteOpenHelper {
                 "principal REAL, " +
                 "monthly_cost REAL, " +
                 "pay_months_json TEXT, " +
-                "note TEXT)");
+                "note TEXT, " +
+                "repay_years REAL DEFAULT 0)");
     }
 
     @Override
@@ -73,7 +74,13 @@ public class ShouXiDaRenDbHelper extends SQLiteOpenHelper {
                     "principal REAL, " +
                     "monthly_cost REAL, " +
                     "pay_months_json TEXT, " +
-                    "note TEXT)");
+                    "note TEXT, " +
+                    "repay_years REAL DEFAULT 0)");
+        }
+        if (oldVersion < 3) {
+            try {
+                db.execSQL("ALTER TABLE liabilities ADD COLUMN repay_years REAL DEFAULT 0");
+            } catch (Exception ignored) {}
         }
     }
 
@@ -160,6 +167,7 @@ public class ShouXiDaRenDbHelper extends SQLiteOpenHelper {
                     cv.put("monthly_cost", l.optDouble("monthlyCost", 0));
                     cv.put("pay_months_json", l.has("payMonths") ? l.getJSONArray("payMonths").toString() : "[1,2,3,4,5,6,7,8,9,10,11,12]");
                     cv.put("note", l.optString("note"));
+                    cv.put("repay_years", l.optDouble("repayYears", 0));
                     db.insertWithOnConflict("liabilities", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
                 }
             }
@@ -233,7 +241,7 @@ public class ShouXiDaRenDbHelper extends SQLiteOpenHelper {
             root.put("dividends", divs);
 
             JSONArray liabs = new JSONArray();
-            Cursor cL = db.rawQuery("SELECT id, name, category, principal, monthly_cost, pay_months_json, note FROM liabilities ORDER BY sort_order ASC", null);
+            Cursor cL = db.rawQuery("SELECT id, name, category, principal, monthly_cost, pay_months_json, note, repay_years FROM liabilities ORDER BY sort_order ASC", null);
             while (cL.moveToNext()) {
                 JSONObject l = new JSONObject();
                 l.put("id", cL.getString(0));
@@ -243,6 +251,7 @@ public class ShouXiDaRenDbHelper extends SQLiteOpenHelper {
                 l.put("monthlyCost", cL.getDouble(4));
                 l.put("payMonths", new JSONArray(cL.getString(5)));
                 l.put("note", cL.getString(6));
+                l.put("repayYears", cL.getDouble(7));
                 liabs.put(l);
             }
             cL.close();
