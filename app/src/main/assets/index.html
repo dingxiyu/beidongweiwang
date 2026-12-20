@@ -895,7 +895,7 @@
       const netAnnualCashFlow = totalAnnualDiv - totalAnnualOutflow;
       const netMonthlyCashFlow = netAnnualCashFlow / 12;
       const coveragePct = totalAnnualOutflow > 0 ? (totalAnnualDiv / totalAnnualOutflow) * 100 : (totalAnnualDiv > 0 ? 100 : 0);
-      const refYield = avgYield > 0 ? avgYield : (Number(state.expectedYieldPct) || 4.5);
+      const refYield = Math.max(0.5, Number(state.expectedYieldPct) || 4.5);
       const activeMonthly = Number(state.activeMonthlyIncome) || 0;
       const activeAnnual = activeMonthly * 12;
       const annualGrossIncome = activeAnnual + totalAnnualDiv;
@@ -2590,7 +2590,8 @@
               <p class="text-xs font-semibold text-rose-400">持续掏钱的项目 = 负债（负现金流）</p>
               <p class="text-2xl sm:text-3xl font-extrabold text-slate-50 mt-1 tabular">年支出 -${fmt(sum.totalAnnualOutflow)} <span class="text-sm font-semibold text-slate-400">（月均 ${fmt(sum.totalAnnualOutflow / 12)}）</span></p>
               <p class="text-xs text-slate-400 mt-1.5 tabular">
-                按当前参考股息率 <strong>${sum.refYield.toFixed(2)}%</strong> 计算，需要约 <strong class="text-blue-300">${fmt(needCapitalTotal)}</strong> 的高股息资产，才能靠分红完全“养活”这些负债。
+                按你设定的参考股息率 <strong class="text-amber-300">${sum.refYield.toFixed(2)}%</strong> 计算（不受副业等无本金收入拉高），需要约 <strong class="text-blue-300">${fmt(needCapitalTotal)}</strong> 的生息资产才能“养活”当前支出。
+                <button id="btn-set-ref-yield" class="ml-1.5 px-2 py-0.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-[11px] font-semibold text-blue-200 transition">调整收益率</button>
               </p>
             </div>
             <button id="btn-add-liability" class="px-4 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold transition shrink-0">
@@ -2806,6 +2807,37 @@
 
       const addL = document.getElementById('btn-add-liability');
       if (addL) addL.onclick = () => openLiabilityModal(null);
+      const setRefBtn = document.getElementById('btn-set-ref-yield');
+      if (setRefBtn) setRefBtn.onclick = () => {
+        openModal(`
+          <div class="p-6">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-lg font-bold">设定参考股息率</h3>
+              <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">✕</button>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">用于测算“养活负债需要多少本金”及总览页的覆盖缺口与复利交叉点，建议按稳健税后收益率填写（如 4.0%～5.0%）。</p>
+            <div class="flex flex-wrap gap-1.5 mb-3">
+              ${[3.0, 4.0, 4.5, 5.0, 6.0].map((v) => `<button type="button" data-ry-preset="${v}" class="px-2.5 py-1 rounded-xl bg-white/[0.06] hover:bg-blue-500/25 border border-white/10 text-xs font-bold tabular">${v.toFixed(1)}%</button>`).join('')}
+            </div>
+            <input id="ry-input" type="number" min="0.5" max="20" step="0.1" value="${(Number(state.expectedYieldPct) || 4.5).toFixed(1)}" class="w-full px-3.5 py-2.5 rounded-2xl border border-white/10 bg-[#161e2e] text-amber-300 text-lg font-extrabold tabular" />
+            <div class="flex gap-2 mt-4">
+              <button type="button" data-close-modal class="flex-1 py-2.5 rounded-2xl border border-white/10 bg-white/[0.04] font-semibold text-sm text-slate-300">取消</button>
+              <button type="button" id="btn-save-ry" class="flex-1 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-500 text-white font-semibold text-sm">保存设定</button>
+            </div>
+          </div>
+        `);
+        document.querySelectorAll('[data-ry-preset]').forEach((b) => {
+          b.onclick = () => { document.getElementById('ry-input').value = Number(b.dataset.ryPreset).toFixed(1); };
+        });
+        document.getElementById('btn-save-ry').onclick = () => {
+          const val = Math.min(20, Math.max(0.5, Number(document.getElementById('ry-input').value || 4.5)));
+          state.expectedYieldPct = val;
+          saveState();
+          closeModal();
+          showToast(`已将参考股息率设为 ${val.toFixed(1)}%`);
+          render();
+        };
+      };
 
       document.querySelectorAll('[data-edit-l]').forEach((b) => {
         b.onclick = () => {
