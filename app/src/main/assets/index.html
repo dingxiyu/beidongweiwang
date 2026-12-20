@@ -1882,71 +1882,168 @@
       if (allocChart) { allocChart.destroy(); allocChart = null; }
     }
 
-    function drawCharts(sum) {
-      if (typeof Chart === 'undefined') return;
+    function renderFallbackCharts(sum) {
+      const isLight = getCurrentTheme() === 'porcelain';
+      const muted = isLight ? '#475569' : '#94a3b8';
+      const textMain = isLight ? '#0f172a' : '#f1f5f9';
+      const gridColor = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.08)';
+      const palette = ['#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#38bdf8', '#fb7185', '#64748b'];
 
+      // 1. 1-12月现金流日历（纯本地渲染，不依赖任何 CDN）
       const mcEl = document.getElementById('chart-monthly');
-      if (mcEl) {
-        monthlyChart = new Chart(mcEl, {
-          type: 'bar',
-          data: {
-            labels: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
-            datasets: [
-              {
-                label: '资产正现金流 · 收息 (¥)',
-                data: sum.monthly.map((v) => Number(v.toFixed(0))),
-                backgroundColor: '#3b82f6',
-                borderRadius: 5,
-                maxBarThickness: 18
-              },
-              {
-                label: '负债负现金流 · 支出 (¥)',
-                data: (sum.monthlyOut || []).map((v) => Number(v.toFixed(0))),
-                backgroundColor: '#e11d48',
-                borderRadius: 5,
-                maxBarThickness: 18
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: true, position: 'top', align: 'end', labels: { color: getCurrentTheme() === 'porcelain' ? '#334155' : '#cbd5e1', boxWidth: 10, font: { size: 11 } } } },
-            scales: {
-              y: { beginAtZero: true, grid: { color: getCurrentTheme() === 'porcelain' ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.06)' }, ticks: { color: getCurrentTheme() === 'porcelain' ? '#475569' : '#94a3b8', font: { size: 11 } } },
-              x: { grid: { display: false }, ticks: { color: getCurrentTheme() === 'porcelain' ? '#475569' : '#94a3b8', font: { size: 11 } } }
-            }
-          }
-        });
+      if (mcEl && mcEl.parentElement) {
+        const inc = (sum.monthly || []).map((v) => Math.max(0, Number(v) || 0));
+        const out = (sum.monthlyOut || []).map((v) => Math.max(0, Number(v) || 0));
+        const maxVal = Math.max(1, ...inc, ...out);
+        const totalInc = inc.reduce((a, b) => a + b, 0);
+        const totalOut = out.reduce((a, b) => a + b, 0);
+        mcEl.parentElement.innerHTML = `
+          <div class="h-full flex flex-col justify-between">
+            <div class="flex items-center justify-end gap-4 text-[11px] mb-2" style="color:${muted}">
+              <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block"></i>收息 ${fmt(totalInc)}</span>
+              <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></i>负债 ${fmt(totalOut)}</span>
+            </div>
+            <div class="flex-1 grid grid-cols-12 gap-1 sm:gap-2 items-end pb-1 pt-2" style="border-bottom:1px solid ${gridColor}">
+              ${Array.from({ length: 12 }, (_, i) => {
+                const hi = Math.max(inc[i] > 0 ? 4 : 0, Math.round((inc[i] / maxVal) * 100));
+                const ho = Math.max(out[i] > 0 ? 4 : 0, Math.round((out[i] / maxVal) * 100));
+                return `
+                  <div class="h-full flex flex-col justify-end items-center gap-1" title="${i + 1}月：收息 ${fmt(inc[i])} / 负债 ${fmt(out[i])}">
+                    <div class="w-full flex-1 flex items-end justify-center gap-0.5 sm:gap-1 min-h-[110px]">
+                      <div class="w-2 sm:w-3 rounded-t-md bg-blue-500 transition-all duration-300" style="height:${hi}%"></div>
+                      <div class="w-2 sm:w-3 rounded-t-md bg-rose-500 transition-all duration-300" style="height:${ho}%"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="grid grid-cols-12 gap-1 text-center text-[10px] pt-1.5 tabular" style="color:${muted}">
+              ${Array.from({ length: 12 }, (_, i) => `<span>${i + 1}月</span>`).join('')}
+            </div>
+          </div>
+        `;
       }
 
+      // 2. 资产市场分布（纯本地 SVG 环形图）
       const acEl = document.getElementById('chart-alloc');
-      if (acEl) {
-        const entries = Object.entries(sum.byMarket).filter(([, v]) => v > 0);
-        const labels = entries.length ? entries.map(([k]) => k) : ['暂无持仓'];
-        const values = entries.length ? entries.map(([, v]) => Number(v.toFixed(0))) : [1];
-        const colors = entries.length
-          ? ['#3b82f6', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b']
-          : ['rgba(255,255,255,0.08)'];
+      if (acEl && acEl.parentElement) {
+        const entries = Object.entries(sum.byMarket || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+        const total = entries.reduce((s, [, v]) => s + v, 0);
+        const r = 52;
+        const c = 2 * Math.PI * r;
+        let offset = 0;
+        const segs = entries.map(([name, val], idx) => {
+          const frac = total > 0 ? val / total : 0;
+          const len = frac * c;
+          const seg = `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${palette[idx % palette.length]}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 70 70)" />`;
+          offset += len;
+          return seg;
+        }).join('');
 
-        allocChart = new Chart(acEl, {
-          type: 'doughnut',
-          data: {
-            labels,
-            datasets: [{ data: values, backgroundColor: colors, borderWidth: 0 }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: '66%',
-            plugins: {
-              legend: {
-                position: 'bottom',
-                labels: { color: getCurrentTheme() === 'porcelain' ? '#334155' : '#cbd5e1', boxWidth: 10, padding: 12, font: { size: 11 } }
+        acEl.parentElement.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-between gap-2">
+            <div class="relative w-[140px] h-[140px] flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 140 140" class="w-full h-full">
+                <circle cx="70" cy="70" r="${r}" fill="none" stroke="${gridColor}" stroke-width="18" />
+                ${segs}
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
+                <span class="text-[10px]" style="color:${muted}">总资产</span>
+                <span class="text-xs font-extrabold tabular mt-0.5 truncate max-w-[82px]" style="color:${textMain}">${total > 0 ? fmt(total) : '暂无'}</span>
+              </div>
+            </div>
+            <div class="w-full grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] tabular overflow-y-auto max-h-[88px]">
+              ${entries.length === 0 ? `<p class="col-span-2 text-center" style="color:${muted}">添加资产后自动显示分布</p>` : entries.map(([name, val], idx) => {
+                const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+                return `
+                  <div class="flex items-center justify-between gap-1.5 min-w-0">
+                    <span class="flex items-center gap-1.5 min-w-0 truncate" style="color:${textMain}">
+                      <i class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${palette[idx % palette.length]}"></i>
+                      <span class="truncate">${escapeHtml(name)}</span>
+                    </span>
+                    <span class="font-bold shrink-0" style="color:${muted}">${pct}%</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function drawCharts(sum) {
+      // 优先使用离线矢量/CSS图表回退，确保手机弱网/无外网/WebView环境下 100% 可见
+      if (typeof Chart === 'undefined') {
+        renderFallbackCharts(sum);
+        return;
+      }
+
+      try {
+        const mcEl = document.getElementById('chart-monthly');
+        if (mcEl) {
+          monthlyChart = new Chart(mcEl, {
+            type: 'bar',
+            data: {
+              labels: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
+              datasets: [
+                {
+                  label: '资产正现金流 · 收息 (¥)',
+                  data: sum.monthly.map((v) => Number(v.toFixed(0))),
+                  backgroundColor: '#3b82f6',
+                  borderRadius: 5,
+                  maxBarThickness: 18
+                },
+                {
+                  label: '负债负现金流 · 支出 (¥)',
+                  data: (sum.monthlyOut || []).map((v) => Number(v.toFixed(0))),
+                  backgroundColor: '#e11d48',
+                  borderRadius: 5,
+                  maxBarThickness: 18
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: true, position: 'top', align: 'end', labels: { color: getCurrentTheme() === 'porcelain' ? '#334155' : '#cbd5e1', boxWidth: 10, font: { size: 11 } } } },
+              scales: {
+                y: { beginAtZero: true, grid: { color: getCurrentTheme() === 'porcelain' ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.06)' }, ticks: { color: getCurrentTheme() === 'porcelain' ? '#475569' : '#94a3b8', font: { size: 11 } } },
+                x: { grid: { display: false }, ticks: { color: getCurrentTheme() === 'porcelain' ? '#475569' : '#94a3b8', font: { size: 11 } } }
               }
             }
-          }
-        });
+          });
+        }
+
+        const acEl = document.getElementById('chart-alloc');
+        if (acEl) {
+          const entries = Object.entries(sum.byMarket).filter(([, v]) => v > 0);
+          const labels = entries.length ? entries.map(([k]) => k) : ['暂无持仓'];
+          const values = entries.length ? entries.map(([, v]) => Number(v.toFixed(0))) : [1];
+          const colors = entries.length
+            ? ['#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#38bdf8', '#fb7185', '#64748b']
+            : ['rgba(255,255,255,0.08)'];
+
+          allocChart = new Chart(acEl, {
+            type: 'doughnut',
+            data: {
+              labels,
+              datasets: [{ data: values, backgroundColor: colors, borderWidth: 0 }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '66%',
+              plugins: {
+                legend: {
+                  position: 'bottom',
+                  labels: { color: getCurrentTheme() === 'porcelain' ? '#334155' : '#cbd5e1', boxWidth: 10, padding: 12, font: { size: 11 } }
+                }
+              }
+            }
+          });
+        }
+      } catch (e) {
+        renderFallbackCharts(sum);
       }
     }
 
