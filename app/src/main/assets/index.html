@@ -283,6 +283,60 @@
   <script>
     const STORAGE_KEY = 'shouxilao_personal_v1';
     const THEME_KEY = 'beidongweiwang_theme';
+    const CUSTOM_CATALOG_KEY = 'beidongweiwang_custom_stocks';
+
+    function loadCustomCatalog() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_CATALOG_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveCustomCatalogItem(item) {
+      if (!item || !['A股', '港股', '美股', '基金/ETF'].includes(item.market)) return false;
+      const name = String(item.name || '').trim();
+      const code = String(item.code || '').trim();
+      if (!name) return false;
+      const normCode = (code && code !== '-') ? code.toLowerCase() : '';
+      const normName = name.toLowerCase();
+
+      const existsBuiltin = HIGH_DIV_CATALOG.some((b) =>
+        (normCode && b.code.toLowerCase() === normCode) || b.name.toLowerCase() === normName
+      );
+      if (existsBuiltin) return false;
+
+      const list = loadCustomCatalog();
+      const idx = list.findIndex((c) =>
+        (normCode && String(c.code || '').toLowerCase() === normCode) || String(c.name || '').toLowerCase() === normName
+      );
+      const entry = {
+        name,
+        code: code || '-',
+        market: item.market,
+        fxRate: Math.max(0.01, Number(item.fxRate || 1)),
+        payMonths: Array.isArray(item.payMonths) && item.payMonths.length > 0 ? item.payMonths : [6, 12],
+        hint: '已记住 · 自动补全',
+        py: '',
+        isCustom: true
+      };
+      if (idx !== -1) {
+        list[idx] = entry;
+      } else {
+        list.unshift(entry);
+      }
+      try {
+        localStorage.setItem(CUSTOM_CATALOG_KEY, JSON.stringify(list));
+      } catch (e) {}
+      return idx === -1;
+    }
+
+    function getMergedCatalog() {
+      const custom = loadCustomCatalog();
+      return [...custom, ...HIGH_DIV_CATALOG];
+    }
     const CURRENT_YEAR = new Date().getFullYear();
     const THEMES = [
       { id: 'obsidian', name: '黑曜蓝金', desc: '深曜黑底 · 电光蓝与香槟金', swatch: 'linear-gradient(135deg, #080b12 0%, #1e3a5f 55%, #f59e0b 100%)', ring: '#3b82f6' },
@@ -712,7 +766,7 @@
             <div id="sec-stock" class="${initialMode === 'stock' ? '' : 'hidden'} space-y-3.5">
               ${!isEdit ? `
               <div id="stock-search-wrap" class="relative">
-                <label class="block text-xs font-semibold text-blue-300 mb-1">快速搜索补全（A股 / 港股 / 美股 共 70+ 只）</label>
+                <label class="block text-xs font-semibold text-blue-300 mb-1">快速搜索补全（内置 ${HIGH_DIV_CATALOG.length} 只${loadCustomCatalog().length > 0 ? ` · 自定义 ${loadCustomCatalog().length} 只` : ''}）</label>
                 <input id="hf-search" type="text" placeholder="输入名称、代码或首字母，如 600900 / 00883 / SCHD / 可口可乐" autocomplete="off"
                   class="w-full px-3.5 py-2 rounded-2xl border border-blue-400/30 bg-blue-500/10 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
                 <div id="hf-suggest" class="hidden absolute left-0 right-0 top-full mt-1 z-20 max-h-48 overflow-y-auto rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 shadow-lg divide-y divide-white/[0.06]"></div>
@@ -937,29 +991,34 @@
             hfSuggest.classList.add('hidden');
             return;
           }
-          const matches = HIGH_DIV_CATALOG.filter((item) =>
+          const catalog = getMergedCatalog();
+          const matches = catalog.filter((item) =>
             item.name.toLowerCase().includes(q) ||
-            item.code.toLowerCase().includes(q) ||
+            String(item.code || '').toLowerCase().includes(q) ||
             (item.py || '').includes(q) ||
             (item.hint || '').toLowerCase().includes(q)
           ).slice(0, 12);
 
           if (matches.length === 0) {
-            hfSuggest.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-slate-400">未匹配到预设标的，可直接下方手动填写</div>`;
+            hfSuggest.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-slate-400">未匹配到预设标的，手动保存后将自动记住，下次可直接补全</div>`;
           } else {
-            hfSuggest.innerHTML = matches.map((item) => `
-              <button type="button" data-sug-code="${item.code}" class="w-full text-left px-3.5 py-2.5 hover:bg-blue-500/15 flex items-center justify-between gap-2 transition">
-                <div>
+            hfSuggest.innerHTML = matches.map((item, idx) => `
+              <button type="button" data-sug-name="${escapeHtml(item.name)}" data-sug-code="${escapeHtml(item.code)}" class="w-full text-left px-3.5 py-2.5 hover:bg-blue-500/15 flex items-center justify-between gap-2 transition">
+                <div class="min-w-0">
                   <span class="text-sm font-bold text-slate-50">${escapeHtml(item.name)}</span>
                   <span class="text-[11px] text-slate-400 ml-1.5 tabular">${escapeHtml(item.code)}</span>
                 </div>
-                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-blue-500/18 text-blue-300 border border-blue-400/20 shrink-0">${escapeHtml(item.market)} · ${escapeHtml(item.hint)}</span>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${item.isCustom ? 'bg-amber-500/18 text-amber-300 border border-amber-400/25' : 'bg-blue-500/18 text-blue-300 border border-blue-400/20'}">${item.isCustom ? '自定义 · ' : ''}${escapeHtml(item.market)}</span>
               </button>
             `).join('');
           }
           hfSuggest.classList.remove('hidden');
           hfSuggest.querySelectorAll('[data-sug-code]').forEach((b) => {
-            b.onclick = () => applyCatalogStock(HIGH_DIV_CATALOG.find((x) => x.code === b.dataset.sugCode));
+            b.onclick = () => {
+              const found = getMergedCatalog().find((x) => x.code === b.dataset.sugCode && x.name === b.dataset.sugName)
+                || getMergedCatalog().find((x) => x.code === b.dataset.sugCode);
+              applyCatalogStock(found);
+            };
           });
         });
       }
@@ -1104,9 +1163,16 @@
         } else {
           state.holdings.push(data);
         }
+        const rememberedNew = currentMode === 'stock' ? saveCustomCatalogItem(data) : false;
         saveState();
         closeModal();
-        showToast(isEdit ? `已更新「${data.name}」` : `已添加「${data.name}」`);
+        showToast(
+          isEdit
+            ? `已更新「${data.name}」`
+            : rememberedNew
+              ? `已添加「${data.name}」，并已加入自动补全库`
+              : `已添加「${data.name}」`
+        );
         render();
       });
     }
