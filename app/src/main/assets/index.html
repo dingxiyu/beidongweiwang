@@ -10,10 +10,6 @@
   <title>被动为王</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23172033'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M18 44V34M28 44V28M38 44V22' stroke='%23ffffff' stroke-width='4.5' stroke-linecap='round' stroke-opacity='0.92'/%3E%3Ccircle cx='46' cy='19' r='7.5' fill='%23fbbf24'/%3E%3Cpath d='M46 15.5v7M43.5 17.8h5' stroke='%2378350f' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root, html[data-theme="obsidian"] {
       --bg-app: #081020;
@@ -331,6 +327,7 @@
       </div>
       <div class="flex items-center gap-2">
         <button id="btn-import" class="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-blue-500/20 hover:text-blue-200 text-slate-200 font-semibold transition">导入备份</button>
+        <button id="btn-export-csv" class="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-blue-500/20 hover:text-blue-200 text-slate-200 font-semibold transition">导出 CSV</button>
         <button id="btn-export" class="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-white/[0.12] text-slate-200 font-semibold transition">导出备份</button>
         <button id="btn-clear" class="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-rose-500/20 hover:text-rose-200 text-slate-300 font-semibold transition">清空数据</button>
       </div>
@@ -444,6 +441,9 @@
       if (metaTc && tcMap[id]) metaTc.setAttribute('content', tcMap[id]);
       if (window.AndroidUI && typeof window.AndroidUI.setStatusBarColor === 'function' && tcMap[id]) {
         try { window.AndroidUI.setStatusBarColor(tcMap[id], id === 'porcelain'); } catch (e) {}
+      }
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.iosUI && tcMap[id]) {
+        try { window.webkit.messageHandlers.iosUI.postMessage({ color: tcMap[id], lightIcons: id === 'porcelain' }); } catch (e) {}
       }
       try { localStorage.setItem(THEME_KEY, id); } catch (e) {}
       if (rerender) render();
@@ -839,14 +839,23 @@
       let totalValue = 0;
       let totalCost = 0;
       let totalAnnualDiv = 0;
+      let investValue = 0;
+      let investCost = 0;
+      let investAnnualDiv = 0;
       const monthly = new Array(12).fill(0);
       const byMarket = {};
+      const PASSIVE_ONLY = ['副业收入', '房租收租', '版权内容'];
 
       state.holdings.forEach((h) => {
         const m = holdingMetrics(h);
         totalValue += m.valueTotal;
         totalCost += m.costTotal;
         totalAnnualDiv += m.annualDiv;
+        if (!PASSIVE_ONLY.includes(h.market)) {
+          investValue += m.valueTotal;
+          investCost += m.costTotal;
+          investAnnualDiv += m.annualDiv;
+        }
         const mk = h.market || '其他';
         byMarket[mk] = (byMarket[mk] || 0) + m.valueTotal;
 
@@ -860,8 +869,9 @@
 
       const pnl = totalValue - totalCost;
       const pnlPct = totalCost > 0 ? (pnl / totalCost) * 100 : 0;
-      const avgYield = totalValue > 0 ? (totalAnnualDiv / totalValue) * 100 : 0;
-      const avgYieldOnCost = totalCost > 0 ? (totalAnnualDiv / totalCost) * 100 : 0;
+      const avgYield = investValue > 0 ? (investAnnualDiv / investValue) * 100 : 0;
+      const avgYieldOnCost = investCost > 0 ? (investAnnualDiv / investCost) * 100 : 0;
+      const sideAnnualIncome = Math.max(0, totalAnnualDiv - investAnnualDiv);
       const monthlyAvg = totalAnnualDiv / 12;
 
       const yearReceived = state.dividends
@@ -927,7 +937,7 @@
       }
 
       return {
-        totalValue, totalCost, totalAnnualDiv, pnl, pnlPct, avgYield, avgYieldOnCost, monthlyAvg, monthly, byMarket, yearReceived, allReceived,
+        totalValue, totalCost, totalAnnualDiv, investAnnualDiv, sideAnnualIncome, pnl, pnlPct, avgYield, avgYieldOnCost, monthlyAvg, monthly, byMarket, yearReceived, allReceived,
         totalLiabilityPrincipal, totalAnnualOutflow, subAnnualOut, livingAnnualOut, netWorth, monthlyOut, netAnnualCashFlow, netMonthlyCashFlow, coveragePct, refYield,
         activeMonthly, activeAnnual, monthlyInvest, annualGrossIncome, annualSurplus, monthlySurplus, annualInvest, annualSurplusAfterInvest, replacePct, monthsToCross
       };
@@ -987,7 +997,10 @@
             <div id="sec-stock" class="${initialMode === 'stock' ? '' : 'hidden'} space-y-3.5">
               ${!isEdit ? `
               <div id="stock-search-wrap" class="relative">
-                <label class="block text-xs font-semibold text-blue-300 mb-1">快速搜索补全（内置 ${HIGH_DIV_CATALOG.length} 只${loadCustomCatalog().length > 0 ? ` · 自定义 ${loadCustomCatalog().length} 只` : ''}）</label>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label class="block text-xs font-semibold text-blue-300">快速搜索补全（内置 ${HIGH_DIV_CATALOG.length} 只${loadCustomCatalog().length > 0 ? ` · 自定义 ${loadCustomCatalog().length} 只` : ''}）</label>
+                  ${loadCustomCatalog().length > 0 ? `<button type="button" id="btn-manage-custom" class="text-[11px] font-semibold text-amber-300 hover:text-amber-200 transition">管理自定义</button>` : ''}
+                </div>
                 <input id="hf-search" type="text" placeholder="输入名称、代码或首字母，如 600900 / 00883 / SCHD / 可口可乐" autocomplete="off"
                   class="w-full px-3.5 py-2 rounded-2xl border border-blue-400/30 bg-blue-500/10 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
                 <div id="hf-suggest" class="hidden absolute left-0 right-0 top-full mt-1 z-20 max-h-48 overflow-y-auto rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 shadow-lg divide-y divide-white/[0.06]"></div>
@@ -1205,6 +1218,45 @@
         if (hfSuggest) hfSuggest.classList.add('hidden');
         if (hfSearch) hfSearch.value = `${stock.name} (${stock.code})`;
         showToast(`已补全「${stock.name}」，请输入实际股数/成本/现价与每股股息`, 'info');
+      }
+
+      const manageCustomBtn = document.getElementById('btn-manage-custom');
+      if (manageCustomBtn) {
+        manageCustomBtn.onclick = () => {
+          const list = loadCustomCatalog();
+          openModal(`
+            <div class="p-6">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold">管理自定义补全股票</h3>
+                <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">✕</button>
+              </div>
+              <p class="text-xs text-slate-400 mb-3">删除后仅从搜索补全库移除，不会影响你已录入的持仓记录。</p>
+              <div class="space-y-2 max-h-72 overflow-y-auto">
+                ${list.length === 0 ? `<p class="text-center text-xs text-slate-400 py-6">暂无自定义记录</p>` : list.map((item, idx) => `
+                  <div class="flex items-center justify-between gap-2 rounded-2xl bg-white/[0.04] border border-white/[0.08] px-3.5 py-2.5">
+                    <div class="min-w-0">
+                      <p class="text-sm font-bold truncate">${escapeHtml(item.name)} <span class="text-[11px] text-slate-400 ml-1 tabular">${escapeHtml(item.code)}</span></p>
+                      <p class="text-[11px] text-slate-400">${escapeHtml(item.market)} · 汇率 ${item.fxRate}</p>
+                    </div>
+                    <button type="button" data-del-custom="${idx}" class="px-2.5 py-1 rounded-xl bg-rose-500/18 text-rose-300 border border-rose-400/20 text-xs font-semibold hover:bg-rose-500/28 shrink-0">删除</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `);
+          document.querySelectorAll('[data-del-custom]').forEach((db) => {
+            db.onclick = () => {
+              const cur = loadCustomCatalog();
+              const i = Number(db.dataset.delCustom);
+              const removed = cur[i];
+              cur.splice(i, 1);
+              try { localStorage.setItem(CUSTOM_CATALOG_KEY, JSON.stringify(cur)); } catch (e) {}
+              showToast(`已从补全库移除「${removed ? removed.name : ''}」`);
+              if (cur.length === 0) closeModal();
+              else manageCustomBtn.click();
+            };
+          });
+        };
       }
 
       document.querySelectorAll('[data-pick-stock]').forEach((btn) => {
@@ -1973,10 +2025,8 @@
 
     function drawCharts(sum) {
       // 优先使用离线矢量/CSS图表回退，确保手机弱网/无外网/WebView环境下 100% 可见
-      if (typeof Chart === 'undefined') {
-        renderFallbackCharts(sum);
-        return;
-      }
+      renderFallbackCharts(sum);
+      return;
 
       try {
         const mcEl = document.getElementById('chart-monthly');
@@ -2233,7 +2283,7 @@
               </p>
               <p class="text-xs text-slate-200/85 mt-2 tabular">
                 月均净现金流 <strong class="text-white text-sm">${sum.netMonthlyCashFlow >= 0 ? '+' : '-'}${fmt(Math.abs(sum.netMonthlyCashFlow))}</strong>
-                · ${CURRENT_YEAR}年已实收 <strong class="text-amber-300 text-sm">${fmt(sum.yearReceived)}</strong>
+                · ${CURRENT_YEAR}年已实收 <strong class="text-amber-300 text-sm">${fmt(sum.yearReceived)}</strong>${sum.sideAnnualIncome > 0 ? ` · 含副业/租金 ${fmt(sum.sideAnnualIncome)}` : ''}
               </p>
             </div>
             <div class="grid grid-cols-2 gap-3 text-right min-w-[200px]">
@@ -2649,6 +2699,16 @@
     }
 
     function renderDividends(sum) {
+      const years = Array.from(new Set([
+        String(CURRENT_YEAR),
+        ...(state.dividends || []).map((d) => String(d.date || '').slice(0, 4)).filter((y) => /^\d{4}$/.test(y))
+      ])).sort((a, b) => Number(b) - Number(a));
+      const divYear = state.divYearFilter || String(CURRENT_YEAR);
+      const filteredDivs = divYear === 'all'
+        ? (state.dividends || [])
+        : (state.dividends || []).filter((d) => String(d.date || '').startsWith(divYear));
+      const filteredTotal = filteredDivs.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+      const progressPct = sum.totalAnnualDiv > 0 ? Math.min(100, Math.round((sum.yearReceived / sum.totalAnnualDiv) * 100)) : 0;
       const plannedRows = state.holdings
         .map((h) => {
           const m = holdingMetrics(h);
@@ -2716,16 +2776,30 @@
             `}
           </div>
 
-          <div class="rounded-3xl glass-card overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-white/[0.06] flex items-center justify-between gap-2">
-              <h2 class="text-sm font-bold">实收打卡明细</h2>
-              <span class="text-xs font-semibold text-blue-300 tabular">${state.dividends.length} 笔</span>
+          <div class="rounded-3xl glass-card px-5 py-4">
+            <div class="flex items-center justify-between text-xs tabular mb-2">
+              <span class="font-bold text-slate-200">${CURRENT_YEAR} 年实收达成进度</span>
+              <span class="text-amber-300 font-bold">${progressPct}%（${fmt(sum.yearReceived)} / ${fmt(sum.totalAnnualDiv)}）</span>
             </div>
-            ${state.dividends.length === 0 ? `
-              <div class="p-8 text-center text-sm text-slate-400">暂无实收股息记录，点击上方标的「记一笔」或右上角「+ 收息」打卡第一笔到账分红吧</div>
+            <div class="h-2.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-amber-400 transition-all duration-500" style="width:${progressPct}%"></div>
+            </div>
+          </div>
+
+          <div class="rounded-3xl glass-card overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-sm font-bold">实收打卡明细</h2>
+                <button type="button" data-div-yr="all" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold transition ${divYear === 'all' ? 'bg-blue-600 text-white' : 'bg-white/[0.06] text-slate-400 hover:text-slate-200'}">全部</button>
+                ${years.map((y) => `<button type="button" data-div-yr="${y}" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold transition tabular ${divYear === y ? 'bg-blue-600 text-white' : 'bg-white/[0.06] text-slate-400 hover:text-slate-200'}">${y}年</button>`).join('')}
+              </div>
+              <span class="text-xs font-semibold text-blue-300 tabular">${filteredDivs.length} 笔 · ${fmt(filteredTotal, 2)}</span>
+            </div>
+            ${filteredDivs.length === 0 ? `
+              <div class="p-8 text-center text-sm text-slate-400">${divYear === 'all' ? '暂无实收股息记录，点击上方标的「记一笔」或右上角「+ 收息」打卡第一笔到账分红吧' : `${divYear} 年暂无实收记录`}</div>
             ` : `
               <div class="divide-y divide-white/[0.06]">
-                ${state.dividends.map((d) => `
+                ${filteredDivs.map((d) => `
                   <div class="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-white/[0.04]">
                     <div class="min-w-0">
                       <p class="text-sm font-bold truncate">${escapeHtml(d.holdingName)}</p>
@@ -2864,6 +2938,10 @@
         b.onclick = () => openDividendModal(b.dataset.recDiv);
       });
 
+      document.querySelectorAll('[data-div-yr]').forEach((b) => {
+        b.onclick = () => { state.divYearFilter = b.dataset.divYr; render(); };
+      });
+
       document.querySelectorAll('[data-del-div]').forEach((b) => {
         b.onclick = () => {
           state.dividends = state.dividends.filter((d) => d.id !== b.dataset.delDiv);
@@ -2948,6 +3026,40 @@
       setPrivacyHidden(next);
       render();
     };
+    function exportCSV() {
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = [];
+      rows.push(['【持仓与资产明细】']);
+      rows.push(['名称', '代码', '类别', '持有数量', '成本价', '现价', '汇率', '市值(CNY)', '年预计收息(CNY)', '派息月']);
+      (state.holdings || []).forEach((h) => {
+        const m = holdingMetrics(h);
+        rows.push([h.name, h.code, h.market, h.shares, h.cost, h.price, h.fxRate, m.valueTotal.toFixed(2), m.annualDiv.toFixed(2), (h.payMonths || []).join('/')]);
+      });
+      rows.push([]);
+      rows.push(['【实收股息明细】']);
+      rows.push(['日期', '来源标的', '实收金额(CNY)', '备注']);
+      (state.dividends || []).forEach((d) => {
+        rows.push([d.date, d.holdingName, Number(d.amount || 0).toFixed(2), d.note || '']);
+      });
+      const csv = '\uFEFF' + rows.map((r) => r.map(esc).join(',')).join('\n');
+      const fname = `beidongweiwang_${todayStr()}.csv`;
+      try {
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`已导出 ${fname}`);
+      } catch (e) {
+        copyFallback(csv).then(() => showToast('当前环境已复制 CSV 文本到剪贴板', 'info'));
+      }
+    }
+    const expCsvBtn = document.getElementById('btn-export-csv');
+    if (expCsvBtn) expCsvBtn.onclick = exportCSV;
     document.getElementById('btn-theme').onclick = openThemeModal;
     setPrivacyHidden(isPrivacyHidden());
     applyTheme(getCurrentTheme(), false);
