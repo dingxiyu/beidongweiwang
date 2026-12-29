@@ -588,8 +588,6 @@
     }
 
     let state = createEmptyState();
-    let monthlyChart = null;
-    let allocChart = null;
 
     // ---------- Helpers ----------
     const PRIVACY_KEY = 'beidongweiwang_privacy';
@@ -655,6 +653,179 @@
 
     function escapeHtml(s) {
       return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    const QUOTE_SYNC_KEY = 'beidongweiwang_last_quote_sync';
+    let isRefreshingQuotes = false;
+
+    function getLastQuoteSyncText() {
+      try { return localStorage.getItem(QUOTE_SYNC_KEY) || ''; } catch (e) { return ''; }
+    }
+    function setLastQuoteSyncNow() {
+      const d = new Date();
+      const s = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      try { localStorage.setItem(QUOTE_SYNC_KEY, s); } catch (e) {}
+    }
+
+    function toTencentSymbol(h) {
+      if (!h || !['A股', '港股', '美股', '基金/ETF'].includes(h.market)) return '';
+      const raw = String(h.code || '').trim().toUpperCase();
+      if (!raw || raw === '-') return '';
+      if (h.market === '港股' || raw.endsWith('.HK')) {
+        const digits = raw.replace(/\.HK$/i, '').replace(/\D/g, '');
+        if (!digits) return '';
+        return 'hk' + digits.padStart(5, '0');
+      }
+      if (h.market === '美股') {
+        const sym = raw.replace(/\.US$/i, '').replace(/[^A-Z0-9.\-]/g, '');
+        return sym ? ('us' + sym) : '';
+      }
+      // A股 / 基金/ETF（支持 SH/SZ/BJ 后缀或 6 位纯数字）
+      const clean = raw.replace(/\.(SH|SS|SZ|BJ)$/i, '');
+      const digits = clean.replace(/\D/g, '');
+      if (digits.length === 6) {
+        if (/^[659]/.test(digits)) return 'sh' + digits;
+        if (/^[0123]/.test(digits)) return 'sz' + digits;
+        if (/^[48]/.test(digits)) return 'bj' + digits;
+      }
+      if (digits.length === 5 && raw.startsWith('HK')) return 'hk' + digits;
+      return '';
+    }
+
+    function openManualPriceModal(failedNames = []) {
+      const targets = (state.holdings || []).filter((h) => ['A股', '港股', '美股', '基金/ETF'].includes(h.market));
+      if (targets.length === 0) return;
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-lg font-bold">批量更新现价</h3>
+            <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">✕</button>
+          </div>
+          ${failedNames.length > 0 ? `<p class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-400/20 rounded-xl px-3 py-2 mb-3">未自动拉取到：${escapeHtml(failedNames.join('、'))}。可在此直接核对或手动修改现价。</p>` : `<p class="text-xs text-slate-400 mb-3">直接修改股票或 ETF 当前价格，保存后立即重算总市值与收益率。</p>`}
+          <div class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+            ${targets.map((h) => `
+              <div class="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.04] border border-white/[0.08] px-3.5 py-2">
+                <div class="min-w-0">
+                  <p class="text-xs font-bold truncate">${escapeHtml(h.name)}</p>
+                  <p class="text-[10px] text-slate-400 tabular">${escapeHtml(h.code)} · ${escapeHtml(h.market)}</p>
+                </div>
+                <input type="number" step="0.001" min="0" data-mp-id="${h.id}" value="${h.price}" class="w-28 px-3 py-1.5 rounded-xl border border-white/10 bg-[#161e2e] text-amber-300 text-sm font-bold text-right tabular" />
+              </div>
+            `).join('')}
+          </div>
+          <div class="flex gap-2 mt-4">
+            <button type="button" data-close-modal class="flex-1 py-2.5 rounded-2xl border border-white/10 bg-white/[0.04] font-semibold text-sm text-slate-300">取消</button>
+            <button type="button" id="btn-save-mp" class="flex-1 py-2.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-500 text-white font-semibold text-sm">保存全部价格</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('btn-save-mp').onclick = () => {
+        let changed = 0;
+        document.querySelectorAll('[data-mp-id]').forEach((inp) => {
+          const h = state.holdings.find((x) => x.id === inp.dataset.mpId);
+          const v = Number(inp.value);
+          if (h && isFinite(v) && v >= 0 && v !== Number(h.price)) {
+            h.price = v;
+            changed++;
+          }
+        });
+        saveState();
+        closeModal();
+        showToast(changed > 0 ? `已手动更新 ${changed} 只标的价格` : '价格无变化', 'info');
+        render();
+      };
+    }
+
+    function refreshStockQuotes() {
+      if (isRefreshingQuotes) return;
+      const targets = (state.holdings || []).filter((h) => ['A股', '港股', '美股', '基金/ETF'].includes(h.market));
+      if (targets.length === 0) {
+        showToast('暂无可刷新的股票或 ETF', 'info');
+        return;
+      }
+      const mapped = [];
+      const skipped = [];
+      targets.forEach((h) => {
+        const sym = toTencentSymbol(h);
+        if (sym) mapped.push({ h, sym });
+        else skipped.push(h.name);
+      });
+      if (mapped.length === 0) {
+        showToast('未识别到有效的股票代码', 'warn');
+        openManualPriceModal(skipped);
+        return;
+      }
+
+      isRefreshingQuotes = true;
+      const btn = document.getElementById('btn-refresh-quotes');
+      const spin = document.getElementById('quote-spin');
+      if (btn) btn.disabled = true;
+      if (spin) spin.classList.add('animate-spin');
+
+      const uniqueSyms = Array.from(new Set(mapped.map((x) => x.sym)));
+      const script = document.createElement('script');
+      script.charset = 'gbk';
+      script.src = `https://qt.gtimg.cn/q=${uniqueSyms.join(',')}&_t=${Date.now()}`;
+
+      let finished = false;
+      const cleanup = () => {
+        if (finished) return;
+        finished = true;
+        isRefreshingQuotes = false;
+        if (script.parentNode) script.parentNode.removeChild(script);
+        if (btn) btn.disabled = false;
+        if (spin) spin.classList.remove('animate-spin');
+      };
+
+      const timer = setTimeout(() => {
+        cleanup();
+        showToast('行情接口超时（当前网络可能离线或受限），可手动改价', 'warn');
+        openManualPriceModal(targets.map((x) => x.name));
+      }, 8000);
+
+      script.onload = () => {
+        clearTimeout(timer);
+        let updated = 0;
+        const failed = [...skipped];
+        mapped.forEach(({ h, sym }) => {
+          const raw = window['v_' + sym];
+          if (typeof raw === 'string' && raw.includes('~')) {
+            const parts = raw.split('~');
+            const p = Number(parts[3]);
+            if (isFinite(p) && p > 0) {
+              h.price = Number(p.toFixed(3));
+              updated++;
+              return;
+            }
+          }
+          failed.push(h.name);
+        });
+        cleanup();
+        if (updated > 0) {
+          setLastQuoteSyncNow();
+          saveState();
+          render();
+          showToast(
+            failed.length > 0
+              ? `已刷新 ${updated} 只行情，${failed.length} 只未匹配`
+              : `已成功刷新全部 ${updated} 只股票/ETF 行情`,
+            failed.length > 0 ? 'info' : 'ok'
+          );
+          if (failed.length > 0) openManualPriceModal(failed);
+        } else {
+          showToast('未能获取有效行情，请检查代码或手动改价', 'warn');
+          openManualPriceModal(failed);
+        }
+      };
+
+      script.onerror = () => {
+        clearTimeout(timer);
+        cleanup();
+        showToast('无法连接行情服务器（离线或被拦截），已切换手动改价', 'warn');
+        openManualPriceModal(targets.map((x) => x.name));
+      };
+
+      document.head.appendChild(script);
     }
 
     function todayStr() {
@@ -1460,6 +1631,195 @@
       });
     }
 
+    function getDepositHoldings() {
+      return (state.holdings || []).filter((h) => h.market === '存款/债');
+    }
+
+    function applyDividendToDeposit(depositTarget, addAmount) {
+      const amt = Math.max(0, Number(addAmount) || 0);
+      if (!depositTarget || amt <= 0) return '';
+      if (depositTarget === '__NEW__') {
+        const rate = 1.5;
+        const newDep = {
+          id: 'h' + Date.now() + Math.random().toString(16).slice(2, 5),
+          name: '分红活期池',
+          code: '1.50%',
+          market: '存款/债',
+          fxRate: 1,
+          shares: 1,
+          cost: Number(amt.toFixed(2)),
+          price: Number(amt.toFixed(2)),
+          annualDivPerShare: Number((amt * rate / 100).toFixed(2)),
+          payMonths: [1,2,3,4,5,6,7,8,9,10,11,12]
+        };
+        state.holdings.push(newDep);
+        return newDep.name;
+      }
+      const dep = (state.holdings || []).find((x) => x.id === depositTarget && x.market === '存款/债');
+      if (!dep) return '';
+      const oldPrincipal = Math.max(0, Number(dep.price) || Number(dep.cost) || 0);
+      const oldRate = oldPrincipal > 0 ? (Number(dep.annualDivPerShare) || 0) / oldPrincipal : 0;
+      const newPrincipal = Number((oldPrincipal + amt).toFixed(2));
+      dep.shares = 1;
+      dep.cost = Number(((Number(dep.cost) || oldPrincipal) + amt).toFixed(2));
+      dep.price = newPrincipal;
+      if (oldRate > 0) {
+        dep.annualDivPerShare = Number((newPrincipal * oldRate).toFixed(2));
+      }
+      return dep.name;
+    }
+
+    function openFetchDividendsModal(initMonth = new Date().getMonth() + 1) {
+      const curMo = Math.min(12, Math.max(1, Number(initMonth) || (new Date().getMonth() + 1)));
+      const targetYM = `${CURRENT_YEAR}-${String(curMo).padStart(2, '0')}`;
+      const deposits = getDepositHoldings();
+
+      const dueItems = (state.holdings || [])
+        .map((h) => {
+          const months = Array.isArray(h.payMonths) && h.payMonths.length > 0 ? h.payMonths : [6, 12];
+          if (!months.map(Number).includes(curMo)) return null;
+          const m = holdingMetrics(h);
+          const est = Math.max(0, m.annualDiv / months.length);
+          const alreadyLogged = (state.dividends || []).some(
+            (d) => d.holdingId === h.id && String(d.date || '').startsWith(targetYM)
+          );
+          return { h, m, est, alreadyLogged };
+        })
+        .filter(Boolean);
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-lg font-bold">一键获取分红</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">按持仓每股股息与税率生成待确认清单（可逐项微调至券商实收金额）</p>
+            </div>
+            <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">✕</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <label class="text-xs font-semibold text-slate-400">查询月份</label>
+            <select id="fd-month" class="px-3 py-1.5 rounded-xl border border-white/10 bg-[#161e2e] text-slate-100 text-xs font-bold tabular">
+              ${Array.from({ length: 12 }, (_, i) => i + 1).map((m) => `<option value="${m}" ${m === curMo ? 'selected' : ''}>${CURRENT_YEAR} 年 ${m} 月</option>`).join('')}
+            </select>
+          </div>
+
+          ${dueItems.length === 0 ? `
+            <div class="rounded-2xl bg-white/[0.04] border border-white/[0.08] p-6 text-center text-xs text-slate-400 mb-4">
+              ${curMo} 月没有预计派息的持仓标的，可切换上方月份查看其他月份的分红。
+            </div>
+          ` : `
+            <div class="space-y-2 max-h-60 overflow-y-auto pr-1 mb-3">
+              ${dueItems.map(({ h, m, est, alreadyLogged }) => `
+                <div class="flex items-center justify-between gap-2.5 rounded-2xl bg-white/[0.04] border border-white/[0.08] px-3 py-2.5">
+                  <label class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" class="fd-chk w-4 h-4 accent-blue-500 shrink-0" data-hid="${h.id}" ${alreadyLogged ? '' : 'checked'} />
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <p class="text-xs font-bold truncate">${escapeHtml(h.name)}</p>
+                        ${(m.isHkTaxApplied || m.isUsTaxApplied) ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/18 text-amber-300 font-semibold">税后</span>` : ''}
+                        ${alreadyLogged ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-white/[0.08] text-slate-400 font-semibold">本月已记</span>` : ''}
+                      </div>
+                      <p class="text-[10px] text-slate-400">${escapeHtml(h.market)}${h.code && h.code !== '-' ? ' · ' + escapeHtml(h.code) : ''}</p>
+                    </div>
+                  </label>
+                  <input type="number" step="0.01" min="0" data-fd-amt="${h.id}" value="${est.toFixed(2)}" class="w-24 px-2.5 py-1 rounded-xl border border-white/10 bg-[#161e2e] text-amber-300 text-xs font-bold text-right tabular" />
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">入账日期</label>
+                <input id="fd-date" type="date" value="${todayStr()}" class="w-full px-3 py-1.5 rounded-xl border border-white/10 bg-[#161e2e] text-slate-100 text-xs tabular" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">确认后同步存入存款</label>
+                <select id="fd-deposit" class="w-full px-3 py-1.5 rounded-xl border border-white/10 bg-[#161e2e] text-amber-200 text-xs font-semibold">
+                  <option value="">不存入，仅记实收打卡</option>
+                  ${deposits.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}（当前 ${fmt(d.price)}）</option>`).join('')}
+                  <option value="__NEW__">+ 新建「分红活期池」存入</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-blue-500/10 border border-blue-400/20 px-3.5 py-2.5 mb-4 flex items-center justify-between text-xs tabular">
+              <span class="text-slate-300">已勾选确认合计</span>
+              <strong id="fd-total" class="text-base font-extrabold text-amber-300">¥0.00</strong>
+            </div>
+          `}
+
+          <div class="flex gap-2">
+            <button type="button" data-close-modal class="flex-1 py-2.5 rounded-2xl border border-white/10 bg-white/[0.04] font-semibold text-sm text-slate-300">${dueItems.length === 0 ? '关闭' : '取消'}</button>
+            ${dueItems.length > 0 ? `<button type="button" id="btn-fd-confirm" class="flex-1 py-2.5 rounded-2xl btn-gold-primary text-slate-950 font-extrabold text-sm">确认入账</button>` : ''}
+          </div>
+        </div>
+      `);
+
+      document.getElementById('fd-month').onchange = (e) => {
+        openFetchDividendsModal(Number(e.target.value));
+      };
+
+      if (dueItems.length === 0) return;
+
+      const updateTotal = () => {
+        let total = 0;
+        let cnt = 0;
+        document.querySelectorAll('.fd-chk').forEach((chk) => {
+          if (!chk.checked) return;
+          const inp = document.querySelector(`[data-fd-amt="${chk.dataset.hid}"]`);
+          const v = Math.max(0, Number(inp ? inp.value : 0));
+          if (v > 0) { total += v; cnt++; }
+        });
+        const el = document.getElementById('fd-total');
+        if (el) el.textContent = `${fmt(total, 2)}（${cnt} 笔）`;
+        return { total, cnt };
+      };
+      updateTotal();
+      document.querySelectorAll('.fd-chk').forEach((c) => { c.onchange = updateTotal; });
+      document.querySelectorAll('[data-fd-amt]').forEach((inp) => { inp.oninput = updateTotal; });
+
+      document.getElementById('btn-fd-confirm').onclick = () => {
+        const dt = (document.getElementById('fd-date') || {}).value || todayStr();
+        const depTarget = (document.getElementById('fd-deposit') || {}).value || '';
+        let total = 0;
+        let cnt = 0;
+
+        document.querySelectorAll('.fd-chk').forEach((chk) => {
+          if (!chk.checked) return;
+          const hid = chk.dataset.hid;
+          const hObj = state.holdings.find((x) => x.id === hid);
+          const inp = document.querySelector(`[data-fd-amt="${hid}"]`);
+          const amt = Math.max(0, Number(inp ? inp.value : 0));
+          if (!hObj || amt <= 0) return;
+          state.dividends.unshift({
+            id: 'd' + Date.now() + Math.random().toString(16).slice(2, 6),
+            holdingId: hid,
+            holdingName: hObj.name,
+            amount: Number(amt.toFixed(2)),
+            date: dt,
+            note: `${curMo}月分红确认入账${depTarget ? '（已转入存款）' : ''}`
+          });
+          total += amt;
+          cnt++;
+        });
+
+        if (cnt === 0) {
+          showToast('请至少勾选一笔有效分红', 'warn');
+          return;
+        }
+        const depName = applyDividendToDeposit(depTarget, total);
+        saveState();
+        closeModal();
+        showToast(
+          depName
+            ? `已入账 ${cnt} 笔共 +${fmt(total, 2)}，并存入「${depName}」`
+            : `已确认入账 ${cnt} 笔分红，共 +${fmt(total, 2)}`
+        );
+        render();
+      };
+    }
+
     function openDividendModal(preselectId = '') {
       const preObj = preselectId ? state.holdings.find((x) => x.id === preselectId) : null;
       const preMonths = preObj && Array.isArray(preObj.payMonths) && preObj.payMonths.length > 0 ? preObj.payMonths : [6, 12];
@@ -1490,6 +1850,14 @@
               </div>
             </div>
             <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">同步存入现有存款（可选）</label>
+              <select id="df-deposit" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 text-sm bg-[#161e2e] text-amber-200 font-semibold">
+                <option value="">不存入，仅记实收打卡</option>
+                ${getDepositHoldings().map((d) => `<option value="${d.id}">${escapeHtml(d.name)}（当前 ${fmt(d.price)}）</option>`).join('')}
+                <option value="__NEW__">+ 新建「分红活期池」存入</option>
+              </select>
+            </div>
+            <div>
               <label class="block text-xs font-semibold text-slate-400 mb-1">备注</label>
               <input id="df-note" placeholder="如：年度分红税后到账" class="w-full px-3.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm" />
             </div>
@@ -1510,17 +1878,19 @@
         const note = document.getElementById('df-note').value.trim();
         if (amount <= 0) return;
 
+        const depTarget = (document.getElementById('df-deposit') || {}).value || '';
+        const depName = applyDividendToDeposit(depTarget, amount);
         state.dividends.unshift({
           id: 'd' + Date.now() + Math.random().toString(16).slice(2, 5),
           holdingId: hid,
           holdingName: hObj ? hObj.name : (note || '其他收息'),
           amount,
           date,
-          note: note || (hObj ? '分红到账' : '被动收入')
+          note: (note || (hObj ? '分红到账' : '被动收入')) + (depName ? `（已存入${depName}）` : '')
         });
         saveState();
         closeModal();
-        showToast(`已记录收息 +${fmt(amount, 2)}`);
+        showToast(depName ? `已记录 +${fmt(amount, 2)} 并存入「${depName}」` : `已记录收息 +${fmt(amount, 2)}`);
         render();
       });
     }
@@ -1929,11 +2299,6 @@
     }
 
     // ---------- Charts ----------
-    function destroyCharts() {
-      if (monthlyChart) { monthlyChart.destroy(); monthlyChart = null; }
-      if (allocChart) { allocChart.destroy(); allocChart = null; }
-    }
-
     function renderFallbackCharts(sum) {
       const isLight = getCurrentTheme() === 'porcelain';
       const muted = isLight ? '#475569' : '#94a3b8';
@@ -2024,77 +2389,7 @@
     }
 
     function drawCharts(sum) {
-      // 优先使用离线矢量/CSS图表回退，确保手机弱网/无外网/WebView环境下 100% 可见
       renderFallbackCharts(sum);
-      return;
-
-      try {
-        const mcEl = document.getElementById('chart-monthly');
-        if (mcEl) {
-          monthlyChart = new Chart(mcEl, {
-            type: 'bar',
-            data: {
-              labels: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
-              datasets: [
-                {
-                  label: '资产正现金流 · 收息 (¥)',
-                  data: sum.monthly.map((v) => Number(v.toFixed(0))),
-                  backgroundColor: '#3b82f6',
-                  borderRadius: 5,
-                  maxBarThickness: 18
-                },
-                {
-                  label: '负债负现金流 · 支出 (¥)',
-                  data: (sum.monthlyOut || []).map((v) => Number(v.toFixed(0))),
-                  backgroundColor: '#e11d48',
-                  borderRadius: 5,
-                  maxBarThickness: 18
-                }
-              ]
-            },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              plugins: { legend: { display: true, position: 'top', align: 'end', labels: { color: getCurrentTheme() === 'porcelain' ? '#334155' : '#cbd5e1', boxWidth: 10, font: { size: 11 } } } },
-              scales: {
-                y: { beginAtZero: true, grid: { color: getCurrentTheme() === 'porcelain' ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.06)' }, ticks: { color: getCurrentTheme() === 'porcelain' ? '#475569' : '#94a3b8', font: { size: 11 } } },
-                x: { grid: { display: false }, ticks: { color: getCurrentTheme() === 'porcelain' ? '#475569' : '#94a3b8', font: { size: 11 } } }
-              }
-            }
-          });
-        }
-
-        const acEl = document.getElementById('chart-alloc');
-        if (acEl) {
-          const entries = Object.entries(sum.byMarket).filter(([, v]) => v > 0);
-          const labels = entries.length ? entries.map(([k]) => k) : ['暂无持仓'];
-          const values = entries.length ? entries.map(([, v]) => Number(v.toFixed(0))) : [1];
-          const colors = entries.length
-            ? ['#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#38bdf8', '#fb7185', '#64748b']
-            : ['rgba(255,255,255,0.08)'];
-
-          allocChart = new Chart(acEl, {
-            type: 'doughnut',
-            data: {
-              labels,
-              datasets: [{ data: values, backgroundColor: colors, borderWidth: 0 }]
-            },
-            options: {
-              responsive: true,
-              maintainAspectRatio: false,
-              cutout: '66%',
-              plugins: {
-                legend: {
-                  position: 'bottom',
-                  labels: { color: getCurrentTheme() === 'porcelain' ? '#334155' : '#cbd5e1', boxWidth: 10, padding: 12, font: { size: 11 } }
-                }
-              }
-            }
-          });
-        }
-      } catch (e) {
-        renderFallbackCharts(sum);
-      }
     }
 
     // ---------- Views ----------
@@ -2540,38 +2835,19 @@
                 </button>
               `).join('')}
             </div>
-            <select id="sort-sel" class="px-3 py-1.5 rounded-xl bg-[#151d2e] border border-white/10 text-slate-200 text-xs font-semibold">
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-refresh-quotes" class="px-3 py-1.5 rounded-xl bg-blue-500/18 hover:bg-blue-500/28 border border-blue-400/25 text-blue-200 text-xs font-bold transition flex items-center gap-1.5">
+                <span id="quote-spin">🔄</span><span>刷新行情</span>
+              </button>
+              <select id="sort-sel" class="px-3 py-1.5 rounded-xl bg-[#151d2e] border border-white/10 text-slate-200 text-xs font-semibold">
               <option value="annualDiv" ${state.sortBy === 'annualDiv' ? 'selected' : ''}>按年收息排序</option>
               <option value="yieldPct" ${state.sortBy === 'yieldPct' ? 'selected' : ''}>按股息率排序</option>
               <option value="value" ${state.sortBy === 'value' ? 'selected' : ''}>按市值排序</option>
               <option value="pnl" ${state.sortBy === 'pnl' ? 'selected' : ''}>按盈亏排序</option>
-            </select>
+              </select>
+            </div>
           </div>
-
-          ${(() => {
-            const timeline = list
-              .map((l) => ({ l, rem: getLiabilityRemainingMonths(l) }))
-              .filter((x) => x.rem !== null && x.rem > 0 && x.rem <= 36)
-              .sort((a, b) => a.rem - b.rem);
-            if (timeline.length === 0) return '';
-            const curYM = currentYearMonth();
-            return `
-              <div class="rounded-3xl glass-card p-4 sm:px-5">
-                <h3 class="text-xs font-bold text-amber-300 mb-2.5">🗓 未来 36 个月结清时间轴</h3>
-                <div class="space-y-2">
-                  ${timeline.map(({ l, rem }) => `
-                    <div class="flex items-center justify-between gap-3 text-xs tabular bg-white/[0.03] border border-white/[0.06] rounded-2xl px-3.5 py-2">
-                      <div class="min-w-0">
-                        <span class="font-bold text-slate-100">${escapeHtml(l.name)}</span>
-                        <span class="text-slate-400 ml-2">预计 ${addMonthsYM(curYM, rem)} 结清（剩 ${rem} 期）</span>
-                      </div>
-                      <span class="font-bold text-blue-300 shrink-0">释放 +${fmt(l.monthlyCost)}/月</span>
-                    </div>
-                  `).join('')}
-                </div>
-              </div>
-            `;
-          })()}
+          ${getLastQuoteSyncText() ? `<p class="text-[11px] text-slate-400 px-1 tabular">上次行情刷新：${escapeHtml(getLastQuoteSyncText())}（来源：腾讯财经实时行情）</p>` : ''}
 
           <div class="rounded-3xl glass-card divide-y divide-white/[0.06] overflow-hidden">
             ${list.length === 0 ? `
@@ -2648,6 +2924,31 @@
               + 添加负债
             </button>
           </div>
+
+          ${(() => {
+            const timeline = list
+              .map((l) => ({ l, rem: getLiabilityRemainingMonths(l) }))
+              .filter((x) => x.rem !== null && x.rem > 0 && x.rem <= 36)
+              .sort((a, b) => a.rem - b.rem);
+            if (timeline.length === 0) return '';
+            const curYM = currentYearMonth();
+            return `
+              <div class="rounded-3xl glass-card p-4 sm:px-5">
+                <h3 class="text-xs font-bold text-amber-300 mb-2.5">🗓 未来 36 个月结清时间轴</h3>
+                <div class="space-y-2">
+                  ${timeline.map(({ l, rem }) => `
+                    <div class="flex items-center justify-between gap-3 text-xs tabular bg-white/[0.03] border border-white/[0.06] rounded-2xl px-3.5 py-2">
+                      <div class="min-w-0">
+                        <span class="font-bold text-slate-100">${escapeHtml(l.name)}</span>
+                        <span class="text-slate-400 ml-2">预计 ${addMonthsYM(curYM, rem)} 结清（剩 ${rem} 期）</span>
+                      </div>
+                      <span class="font-bold text-blue-300 shrink-0">释放 +${fmt(l.monthlyCost)}/月</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          })()}
 
           <div class="rounded-3xl glass-card divide-y divide-white/[0.06] overflow-hidden">
             ${list.length === 0 ? `
@@ -2745,7 +3046,10 @@
                 <h2 class="text-sm font-bold">预计收息清单（来自已添加资产）</h2>
                 <p class="text-[11px] text-slate-400 mt-0.5">按各标的当前派息/利率自动汇总，点击「记一笔」可一键转为实收打卡</p>
               </div>
-              <span class="text-xs font-semibold text-amber-300 tabular shrink-0">${plannedRows.length} 项</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs font-semibold text-amber-300 tabular hidden sm:inline">${plannedRows.length} 项</span>
+                <button type="button" id="btn-fetch-divs" class="px-3 py-1.5 rounded-xl btn-gold-primary text-slate-950 text-xs font-extrabold transition">🎁 一键获取分红</button>
+              </div>
             </div>
             ${plannedRows.length === 0 ? `
               <div class="p-8 text-center text-sm text-slate-400">还没有添加任何收息资产，点击右上角「+ 资产」录入股票、存款或副业吧</div>
@@ -2820,7 +3124,6 @@
 
     // ---------- Main Render ----------
     function render() {
-      destroyCharts();
       const sum = computeSummary();
 
       document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -2924,6 +3227,8 @@
         b.onclick = () => { state.marketFilter = b.dataset.mk; render(); };
       });
 
+      const refQBtn = document.getElementById('btn-refresh-quotes');
+      if (refQBtn) refQBtn.onclick = refreshStockQuotes;
       const sortSel = document.getElementById('sort-sel');
       if (sortSel) sortSel.onchange = () => { state.sortBy = sortSel.value; saveState(); render(); };
 
@@ -2933,6 +3238,9 @@
           if (h) openHoldingModal(h);
         };
       });
+
+      const fetchDivBtn = document.getElementById('btn-fetch-divs');
+      if (fetchDivBtn) fetchDivBtn.onclick = () => openFetchDividendsModal(new Date().getMonth() + 1);
 
       document.querySelectorAll('[data-rec-div]').forEach((b) => {
         b.onclick = () => openDividendModal(b.dataset.recDiv);
