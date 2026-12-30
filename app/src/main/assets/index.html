@@ -828,6 +828,369 @@
       document.head.appendChild(script);
     }
 
+    const DIV_SYNC_KEY = 'beidongweiwang_last_div_sync';
+    let isRefreshingDivs = false;
+
+    function getLastDivSyncText() {
+      try { return localStorage.getItem(DIV_SYNC_KEY) || ''; } catch (e) { return ''; }
+    }
+    function setLastDivSyncNow() {
+      const d = new Date();
+      const s = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      try { localStorage.setItem(DIV_SYNC_KEY, s); } catch (e) {}
+    }
+
+    function calcLastYearDivPerShare(h) {
+      const lastYear = String(CURRENT_YEAR - 1);
+      const recs = (state.dividends || []).filter((d) =>
+        String(d.date || '').startsWith(lastYear) &&
+        (d.holdingId === h.id || String(d.holdingName || '').trim() === String(h.name || '').trim())
+      );
+      if (recs.length === 0) return null;
+      const totalReceived = recs.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+      if (totalReceived <= 0) return null;
+      const shares = Math.max(0, Number(h.shares) || 0);
+      const fx = Math.max(0.01, Number(h.fxRate) || 1);
+      if (shares <= 0) return null;
+      const taxFx = loadTaxFxPrefs();
+      const isHkTax = Boolean(state.hkTaxEnabled) && h.market === '港股';
+      const isUsTax = h.market === '美股' && taxFx.usTaxPct > 0;
+      const taxFactor = isHkTax ? 0.8 : (isUsTax ? (1 - taxFx.usTaxPct / 100) : 1);
+      const divPS = totalReceived / (shares * fx * taxFactor);
+      return isFinite(divPS) && divPS > 0 ? { divPS: Number(divPS.toFixed(4)), totalReceived, count: recs.length } : null;
+    }
+
+    function extractAShareSixDigitCode(h) {
+      if (!h || !['A股', '基金/ETF'].includes(h.market)) return '';
+      const clean = String(h.code || '').trim().toUpperCase().replace(/\.(SH|SS|SZ|BJ)$/i, '');
+      const digits = clean.replace(/\D/g, '');
+      return digits.length === 6 ? digits : '';
+    }
+
+    function toEastmoneySecids(h) {
+      if (!h || !['A股', '港股', '美股', '基金/ETF'].includes(h.market)) return [];
+      const raw = String(h.code || '').trim().toUpperCase();
+      if (!raw || raw === '-') return [];
+      if (h.market === '港股' || raw.endsWith('.HK')) {
+        const digits = raw.replace(/\.HK$/i, '').replace(/\D/g, '');
+        return digits ? [`116.${digits.padStart(5, '0')}`] : [];
+      }
+      if (h.market === '美股') {
+        const sym = raw.replace(/\.US$/i, '').replace(/[^A-Z0-9.\-]/g, '');
+        return sym ? [`105.${sym}`, `106.${sym}`, `107.${sym}`] : [];
+      }
+      const digits = extractAShareSixDigitCode(h);
+      if (!digits) return [];
+      if (/^[659]/.test(digits)) return [`1.${digits}`];
+      return [`0.${digits}`];
+    }
+
+    function fetchJsonp(url, cbParamName = 'callback', timeoutMs = 6500) {
+      return new Promise((resolve) => {
+        const cbName = '__bdwwCb_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
+        const script = document.createElement('script');
+        let done = false;
+        const finish = (data) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
+          resolve(data);
+        };
+        const timer = setTimeout(() => finish(null), timeoutMs);
+        window[cbName] = (payload) => finish(payload);
+        script.onerror = () => finish(null);
+        const sep = url.includes('?') ? '&' : '?';
+        script.src = url + sep + encodeURIComponent(cbParamName) + '=' + encodeURIComponent(cbName);
+        document.head.appendChild(script);
+      });
+    }
+
+    function summarizeDividendRows(rows, isFund, sourceLabel) {
+      if (!Array.isArray(rows) || rows.length === 0) return null;
+      const items = rows.map((row) => {
+        const rawVal = isFund ? Number(row.DIVIDEND) : (Number(row.PRETAX_BONUS_RMB) / 10);
+        const dateStr = String(row.EX_DIVIDEND_DATE || row.PLAN_NOTICE_DATE || row.REPORT_DATE || '').slice(0, 10);
+        const year = dateStr.slice(0, 4);
+        return { divPS: rawVal, dateStr, year };
+      }).filter((x) => isFinite(x.divPS) && x.divPS > 0 && /^\d{4}-\d{2}-\d{2}$/.test(x.dateStr));
+      if (items.length === 0) return null;
+
+      const cutoff = new Date();
+      cutoff.setFullYear(cutoff.getFullYear() - 1);
+      const cutoffStr = cutoff.toISOString().slice(0, 10);
+      const ttm = items.filter((x) => x.dateStr >= cutoffStr);
+      if (ttm.length > 0) {
+        const sum = ttm.reduce((s, x) => s + x.divPS, 0);
+        return {
+          divPS: Number(sum.toFixed(4)),
+          count: ttm.length,
+          source: 'em_report',
+          badge: sourceLabel,
+          note: `${sourceLabel}近12个月${ttm.length}笔合计 ${sum.toFixed(4)} /股`
+        };
+      }
+      const latestYear = items.map((x) => x.year).sort().pop();
+      const sameYear = items.filter((x) => x.year === latestYear);
+      const sum = sameYear.reduce((s, x) => s + x.divPS, 0);
+      return {
+        divPS: Number(sum.toFixed(4)),
+        count: sameYear.length,
+        source: 'em_report',
+        badge: sourceLabel,
+        note: `${sourceLabel}${latestYear}年${sameYear.length}笔合计 ${sum.toFixed(4)} /股`
+      };
+    }
+
+    async function fetchEastmoneyFundFhsp(code) {
+      // 接口备援：天天基金网历史净值 JSONP（含 FHSP 分红送配文本）
+      const url = `https://api.fund.eastmoney.com/f10/lsjz?fundCode=${encodeURIComponent(code)}&pageIndex=1&pageSize=260`;
+      const payload = await fetchJsonp(url, 'callback', 7000);
+      const list = payload && payload.Data && Array.isArray(payload.Data.LSJZList) ? payload.Data.LSJZList : [];
+      if (list.length === 0) return null;
+      const events = [];
+      list.forEach((row) => {
+        const txt = String(row.FHSP || '').trim();
+        if (!txt) return;
+        const m = txt.match(/派现金\s*([0-9]+(?:\.[0-9]+)?)\s*元/);
+        if (m) {
+          const val = Number(m[1]);
+          if (isFinite(val) && val > 0) {
+            events.push({ dateStr: String(row.FSRQ || '').slice(0, 10), val });
+          }
+        }
+      });
+      if (events.length === 0) return null;
+      const sum = events.reduce((s, x) => s + x.val, 0);
+      return {
+        divPS: Number(sum.toFixed(4)),
+        count: events.length,
+        source: 'tiantian_fhsp',
+        badge: '天天基金FHSP',
+        note: `天天基金近一年${events.length}次分红合计 ${sum.toFixed(4)} 元/份`
+      };
+    }
+
+    async function fetchEastmoneyPush2Yield(h) {
+      // 多市场备援：东方财富 push2 行情指标（fltt=2, f43=最新价, f133=股息率%）
+      const secids = toEastmoneySecids(h);
+      for (const secid of secids) {
+        const url = `https://push2.eastmoney.com/api/qt/stock/get?fltt=2&invt=2&fields=f43,f133,f58&secid=${encodeURIComponent(secid)}`;
+        const payload = await fetchJsonp(url, 'cb', 5500);
+        const d = payload && payload.data;
+        if (!d) continue;
+        const price = Number(d.f43);
+        const yPct = Number(d.f133);
+        if (isFinite(price) && price > 0 && isFinite(yPct) && yPct > 0.01 && yPct <= 25) {
+          const estDivPS = Number((price * (yPct / 100)).toFixed(4));
+          return {
+            divPS: estDivPS,
+            source: 'em_push2',
+            badge: '东财push2参考',
+            note: `push2股息率 ${yPct.toFixed(2)}% × 现价 ${price.toFixed(2)}`
+          };
+        }
+      }
+      return null;
+    }
+
+    async function fetchMultiSourceDividend(h) {
+      const code = extractAShareSixDigitCode(h);
+      const base = 'https://datacenter-web.eastmoney.com/api/data/v1/get';
+
+      if (h.market === 'A股' && code) {
+        const filterEnc = encodeURIComponent(`(SECURITY_CODE="${code}")`);
+        const stockUrl = `${base}?reportName=RPT_SHAREBONUS_DET&columns=ALL&filter=${filterEnc}&sortColumns=EX_DIVIDEND_DATE&sortTypes=-1&pageSize=20&pageNumber=1&source=WEB&client=WEB`;
+        const payload = await fetchJsonp(stockUrl, 'callback', 6500);
+        const rows = payload && payload.result && Array.isArray(payload.result.data) ? payload.result.data : [];
+        const r1 = summarizeDividendRows(rows, false, '东财分红报表');
+        if (r1) return r1;
+
+        const r2 = await fetchEastmoneyPush2Yield(h);
+        if (r2) return r2;
+      }
+
+      if (h.market === '基金/ETF' && code) {
+        const filterEnc = encodeURIComponent(`(SECURITY_CODE="${code}")`);
+        // ① 东财基金分红报表
+        const fundUrl = `${base}?reportName=RPT_F10_FUND_DIVIDEND&columns=ALL&filter=${filterEnc}&sortColumns=EX_DIVIDEND_DATE&sortTypes=-1&pageSize=20&pageNumber=1&source=WEB&client=WEB`;
+        const fundPayload = await fetchJsonp(fundUrl, 'callback', 6500);
+        const fundRows = fundPayload && fundPayload.result && Array.isArray(fundPayload.result.data) ? fundPayload.result.data : [];
+        const f1 = summarizeDividendRows(fundRows, true, '东财基金分红');
+        if (f1) return f1;
+
+        // ② 天天基金网 FHSP 备援
+        const f2 = await fetchEastmoneyFundFhsp(code);
+        if (f2) return f2;
+
+        // ③ 东财股票分红报表（部分场内标的归档在此）
+        const stockUrl = `${base}?reportName=RPT_SHAREBONUS_DET&columns=ALL&filter=${filterEnc}&sortColumns=EX_DIVIDEND_DATE&sortTypes=-1&pageSize=20&pageNumber=1&source=WEB&client=WEB`;
+        const stockPayload = await fetchJsonp(stockUrl, 'callback', 6500);
+        const stockRows = stockPayload && stockPayload.result && Array.isArray(stockPayload.result.data) ? stockPayload.result.data : [];
+        const f3 = summarizeDividendRows(stockRows, false, '东财分红报表');
+        if (f3) return f3;
+
+        // ④ 东财 push2 股息率备援
+        const f4 = await fetchEastmoneyPush2Yield(h);
+        if (f4) return f4;
+      }
+
+      if (h.market === '港股' || h.market === '美股') {
+        const r = await fetchEastmoneyPush2Yield(h);
+        if (r) return r;
+      }
+
+      return null;
+    }
+
+    function openDividendRefreshPreview(results) {
+      const checkedCount = results.filter((r) => r.source !== 'none').length;
+      const stats = {
+        em_report: results.filter((r) => r.source === 'em_report').length,
+        tiantian_fhsp: results.filter((r) => r.source === 'tiantian_fhsp').length,
+        em_push2: results.filter((r) => r.source === 'em_push2').length,
+        lastyear: results.filter((r) => r.source === 'lastyear').length,
+        none: results.filter((r) => r.source === 'none').length,
+      };
+      const pills = [
+        stats.em_report ? `<span class="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-400/25">东财报表 ${stats.em_report}</span>` : '',
+        stats.tiantian_fhsp ? `<span class="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-400/25">天天基金 ${stats.tiantian_fhsp}</span>` : '',
+        stats.em_push2 ? `<span class="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-400/25">push2参考 ${stats.em_push2}</span>` : '',
+        stats.lastyear ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/25">去年实收 ${stats.lastyear}</span>` : '',
+        stats.none ? `<span class="px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-400 border border-white/10">保持原值 ${stats.none}</span>` : '',
+      ].filter(Boolean).join('');
+
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-lg font-bold">刷新股息结果确认（多源聚合）</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5 leading-relaxed">依次尝试：东财分红报表 → 天天基金 FHSP → 东财 push2 指标 → ${CURRENT_YEAR - 1}年实收折算，确认前不会覆盖现有数据。</p>
+            </div>
+            <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400 shrink-0 ml-2">✕</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[10px] font-semibold mb-3">${pills}</div>
+          <div class="space-y-2 max-h-72 overflow-y-auto pr-1 mb-4">
+            ${results.map((r) => {
+              const autoCheck = r.source !== 'none';
+              let badgeCls = 'bg-white/[0.08] text-slate-400';
+              let valCls = 'text-slate-200';
+              if (r.source === 'em_report') {
+                badgeCls = 'bg-blue-500/20 text-blue-300 border border-blue-400/25';
+                valCls = 'text-blue-300';
+              } else if (r.source === 'tiantian_fhsp') {
+                badgeCls = 'bg-indigo-500/20 text-indigo-300 border border-indigo-400/25';
+                valCls = 'text-indigo-300';
+              } else if (r.source === 'em_push2') {
+                badgeCls = 'bg-purple-500/20 text-purple-300 border border-purple-400/25';
+                valCls = 'text-purple-300';
+              } else if (r.source === 'lastyear') {
+                badgeCls = 'bg-amber-500/20 text-amber-300 border border-amber-400/25';
+                valCls = 'text-amber-300';
+              }
+              const badge = `<span class="text-[9px] px-1.5 py-0.5 rounded ${badgeCls} font-semibold">${escapeHtml(r.badge || '保持原值')}</span>`;
+              const displayVal = autoCheck ? r.newDivPS : Number(r.h.annualDivPerShare || 0);
+              return `
+                <div class="rounded-2xl bg-white/[0.04] border border-white/[0.08] px-3 py-2.5 flex items-center justify-between gap-2.5">
+                  <label class="flex items-start gap-2 min-w-0 flex-1 cursor-pointer">
+                    <input type="checkbox" class="rd-chk w-4 h-4 mt-0.5 accent-amber-400 shrink-0" data-hid="${r.h.id}" ${autoCheck ? 'checked' : ''} />
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-xs font-bold truncate">${escapeHtml(r.h.name)}</span>
+                        ${badge}
+                      </div>
+                      <p class="text-[10px] text-slate-400 mt-0.5 tabular">原：${Number(r.h.annualDivPerShare || 0).toFixed(4)} /股${r.note ? ' · ' + escapeHtml(r.note) : ''}</p>
+                    </div>
+                  </label>
+                  <input type="number" step="0.0001" min="0" data-rd-val="${r.h.id}" value="${displayVal.toFixed(4)}" class="w-24 px-2.5 py-1 rounded-xl border border-white/10 bg-[#161e2e] ${valCls} text-xs font-bold text-right tabular shrink-0" />
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="flex gap-2">
+            <button type="button" data-close-modal class="flex-1 py-2.5 rounded-2xl border border-white/10 bg-white/[0.04] font-semibold text-sm text-slate-300">取消</button>
+            <button type="button" id="btn-rd-apply" class="flex-1 py-2.5 rounded-2xl btn-gold-primary text-slate-950 font-extrabold text-sm">确认更新（${checkedCount}）</button>
+          </div>
+        </div>
+      `);
+      const applyBtn = document.getElementById('btn-rd-apply');
+      const syncCount = () => {
+        const c = document.querySelectorAll('.rd-chk:checked').length;
+        if (applyBtn) applyBtn.textContent = c > 0 ? `确认更新（${c}）` : '确认更新';
+      };
+      document.querySelectorAll('.rd-chk').forEach((chk) => {
+        chk.onchange = syncCount;
+      });
+      document.querySelectorAll('[data-rd-val]').forEach((inp) => {
+        inp.oninput = () => {
+          const chk = document.querySelector(`.rd-chk[data-hid="${inp.dataset.rdVal}"]`);
+          if (chk && !chk.checked) {
+            chk.checked = true;
+            syncCount();
+          }
+        };
+      });
+      if (applyBtn) {
+        applyBtn.onclick = () => {
+          let updated = 0;
+          document.querySelectorAll('.rd-chk').forEach((chk) => {
+            if (!chk.checked) return;
+            const h = state.holdings.find((x) => x.id === chk.dataset.hid);
+            const inp = document.querySelector(`[data-rd-val="${chk.dataset.hid}"]`);
+            const v = Number(inp ? inp.value : 0);
+            if (h && isFinite(v) && v >= 0) {
+              h.annualDivPerShare = Number(v.toFixed(4));
+              updated++;
+            }
+          });
+          if (updated > 0) {
+            setLastDivSyncNow();
+            saveState();
+            render();
+            showToast(`已更新 ${updated} 只标的每股年股息`);
+          } else {
+            showToast('未勾选任何变更，已保留原值', 'info');
+          }
+          closeModal();
+        };
+      }
+    }
+
+    async function refreshDividendData() {
+      if (isRefreshingDivs) return;
+      const targets = (state.holdings || []).filter((h) => ['A股', '港股', '美股', '基金/ETF'].includes(h.market));
+      if (targets.length === 0) {
+        showToast('暂无可刷新股息的股票或 ETF', 'info');
+        return;
+      }
+
+      isRefreshingDivs = true;
+      const btn = document.getElementById('btn-refresh-divs');
+      const spin = document.getElementById('div-spin');
+      if (btn) btn.disabled = true;
+      if (spin) spin.classList.add('animate-spin');
+
+      try {
+        const results = await Promise.all(targets.map(async (h) => {
+          const online = await fetchMultiSourceDividend(h);
+          if (online && online.divPS > 0) {
+            return { h, source: online.source, badge: online.badge, newDivPS: online.divPS, note: online.note };
+          }
+          const ly = calcLastYearDivPerShare(h);
+          if (ly) {
+            return { h, source: 'lastyear', badge: '去年实收折算', newDivPS: ly.divPS, note: `各接口未返回 · 按${CURRENT_YEAR - 1}年实收${ly.count}笔折算` };
+          }
+          return { h, source: 'none', badge: '保持原值', newDivPS: null, note: `各接口未返回且无${CURRENT_YEAR - 1}年实收记录` };
+        }));
+        openDividendRefreshPreview(results);
+      } finally {
+        isRefreshingDivs = false;
+        if (btn) btn.disabled = false;
+        if (spin) spin.classList.remove('animate-spin');
+      }
+    }
+
     function todayStr() {
       return new Date().toISOString().slice(0, 10);
     }
@@ -2839,6 +3202,9 @@
               <button type="button" id="btn-refresh-quotes" class="px-3 py-1.5 rounded-xl bg-blue-500/18 hover:bg-blue-500/28 border border-blue-400/25 text-blue-200 text-xs font-bold transition flex items-center gap-1.5">
                 <span id="quote-spin">🔄</span><span>刷新行情</span>
               </button>
+              <button type="button" id="btn-refresh-divs" class="px-3 py-1.5 rounded-xl bg-amber-500/18 hover:bg-amber-500/28 border border-amber-400/25 text-amber-200 text-xs font-bold transition flex items-center gap-1.5">
+                <span id="div-spin">💰</span><span>刷新股息</span>
+              </button>
               <select id="sort-sel" class="px-3 py-1.5 rounded-xl bg-[#151d2e] border border-white/10 text-slate-200 text-xs font-semibold">
               <option value="annualDiv" ${state.sortBy === 'annualDiv' ? 'selected' : ''}>按年收息排序</option>
               <option value="yieldPct" ${state.sortBy === 'yieldPct' ? 'selected' : ''}>按股息率排序</option>
@@ -2847,7 +3213,7 @@
               </select>
             </div>
           </div>
-          ${getLastQuoteSyncText() ? `<p class="text-[11px] text-slate-400 px-1 tabular">上次行情刷新：${escapeHtml(getLastQuoteSyncText())}（来源：腾讯财经实时行情）</p>` : ''}
+          ${(getLastQuoteSyncText() || getLastDivSyncText()) ? `<p class="text-[11px] text-slate-400 px-1 tabular">${getLastQuoteSyncText() ? `行情刷新：${escapeHtml(getLastQuoteSyncText())}` : ''}${getLastQuoteSyncText() && getLastDivSyncText() ? ' · ' : ''}${getLastDivSyncText() ? `股息刷新：${escapeHtml(getLastDivSyncText())}` : ''}</p>` : ''}
 
           <div class="rounded-3xl glass-card divide-y divide-white/[0.06] overflow-hidden">
             ${list.length === 0 ? `
@@ -3229,6 +3595,8 @@
 
       const refQBtn = document.getElementById('btn-refresh-quotes');
       if (refQBtn) refQBtn.onclick = refreshStockQuotes;
+      const refDivBtn = document.getElementById('btn-refresh-divs');
+      if (refDivBtn) refDivBtn.onclick = refreshDividendData;
       const sortSel = document.getElementById('sort-sel');
       if (sortSel) sortSel.onchange = () => { state.sortBy = sortSel.value; saveState(); render(); };
 
