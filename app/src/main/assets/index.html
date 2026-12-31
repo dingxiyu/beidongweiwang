@@ -877,7 +877,38 @@
       const taxFactor = isHkTax ? 0.8 : (isUsTax ? (1 - taxFx.usTaxPct / 100) : 1);
       const effDivPS = annualDivPS * taxFactor;
       const targetShares = Math.max(0, Number(plan.targetShares) || 0);
-      const buyYieldPct = Math.max(0, Number(plan.buyYieldPct) || 0);
+
+      let rawBuyRules = [];
+      if (Array.isArray(plan.buyRules)) {
+        rawBuyRules = plan.buyRules;
+      } else if (Number(plan.buyYieldPct) > 0) {
+        rawBuyRules = [{ yieldPct: Number(plan.buyYieldPct), mode: 'pct', value: 100 }];
+      }
+      const buyRules = rawBuyRules
+        .map((r) => ({
+          yieldPct: Math.max(0, Number(r.yieldPct) || 0),
+          mode: r.mode === 'shares' ? 'shares' : 'pct',
+          value: Math.max(0, Number(r.value) || 0)
+        }))
+        .filter((r) => r.yieldPct > 0 && r.value > 0)
+        .sort((a, b) => a.yieldPct - b.yieldPct);
+      const buyYieldPct = buyRules.length > 0 ? buyRules[0].yieldPct : Math.max(0, Number(plan.buyYieldPct) || 0);
+
+      let rawRules = [];
+      if (Array.isArray(plan.sellRules)) {
+        rawRules = plan.sellRules;
+      } else {
+        if (Number(plan.sellHalfYieldPct) > 0) rawRules.push({ yieldPct: Number(plan.sellHalfYieldPct), mode: 'pct', value: 50 });
+        if (Number(plan.sellAllYieldPct) > 0) rawRules.push({ yieldPct: Number(plan.sellAllYieldPct), mode: 'pct', value: 100 });
+      }
+      const sellRules = rawRules
+        .map((r) => ({
+          yieldPct: Math.max(0, Number(r.yieldPct) || 0),
+          mode: r.mode === 'shares' ? 'shares' : 'pct',
+          value: Math.max(0, Number(r.value) || 0)
+        }))
+        .filter((r) => r.yieldPct > 0 && r.value > 0)
+        .sort((a, b) => b.yieldPct - a.yieldPct);
 
       const hasTarget = targetShares > 0;
       const remainingShares = hasTarget ? Math.max(0, targetShares - currentShares) : 0;
@@ -888,10 +919,38 @@
       const buyPrice = (buyYieldPct > 0 && effDivPS > 0) ? (effDivPS / (buyYieldPct / 100)) : 0;
       const targetAnnualDivCny = targetShares * effDivPS * fx;
 
+      const buyTiers = buyRules.map((r) => {
+        const tierPrice = (r.yieldPct > 0 && effDivPS > 0) ? (effDivPS / (r.yieldPct / 100)) : 0;
+        const unitLabel = r.mode === 'shares' ? `买${r.value.toLocaleString()}股` : `买${r.value}%`;
+        const buyShares = r.mode === 'shares'
+          ? r.value
+          : Math.round((remainingShares > 0 ? remainingShares : targetShares) * (r.value / 100));
+        const estCostCny = tierPrice > 0 && buyShares > 0 ? buyShares * tierPrice * fx : 0;
+        const triggered = currentYieldPct > 0 && currentYieldPct >= r.yieldPct;
+        return Object.assign({}, r, { buyPrice: tierPrice, unitLabel, buyShares, estCostCny, triggered });
+      });
+      const triggeredBuyTiers = buyTiers.filter((t) => t.triggered);
+      const topTriggeredBuy = triggeredBuyTiers.length > 0 ? triggeredBuyTiers[triggeredBuyTiers.length - 1] : null;
+
+      const sellTiers = sellRules.map((r) => {
+        const sellPrice = (r.yieldPct > 0 && effDivPS > 0) ? (effDivPS / (r.yieldPct / 100)) : 0;
+        const unitLabel = r.mode === 'shares' ? `卖${r.value.toLocaleString()}股` : `卖${r.value}%`;
+        const sellShares = r.mode === 'shares'
+          ? (currentShares > 0 ? Math.min(currentShares, r.value) : r.value)
+          : Math.round((currentShares > 0 ? currentShares : targetShares) * (r.value / 100));
+        const estProceedsCny = sellPrice > 0 && sellShares > 0 ? sellShares * sellPrice * fx : 0;
+        const triggered = currentYieldPct > 0 && currentYieldPct <= r.yieldPct;
+        return Object.assign({}, r, { sellPrice, unitLabel, sellShares, estProceedsCny, triggered });
+      });
+
+      const triggeredTiers = sellTiers.filter((t) => t.triggered);
+      const topTriggeredSell = triggeredTiers.length > 0 ? triggeredTiers[triggeredTiers.length - 1] : null;
+
       let status = 'waiting';
-      if (buyYieldPct > 0 && currentYieldPct > 0) {
-        if (currentYieldPct >= buyYieldPct) status = 'hit';
-        else if (currentYieldPct >= buyYieldPct - 0.5 || (buyPrice > 0 && currentPrice <= buyPrice * 1.1)) status = 'near';
+      if (currentYieldPct > 0) {
+        if (topTriggeredSell) status = 'sell_hit';
+        else if (buyYieldPct > 0 && currentYieldPct >= buyYieldPct) status = 'hit';
+        else if (buyYieldPct > 0 && (currentYieldPct >= buyYieldPct - 0.5 || (buyPrice > 0 && currentPrice <= buyPrice * 1.1))) status = 'near';
       }
 
       return {
@@ -903,6 +962,12 @@
         fx,
         targetShares,
         buyYieldPct,
+        buyRules,
+        buyTiers,
+        topTriggeredBuy,
+        sellRules,
+        sellTiers,
+        topTriggeredSell,
         remainingShares,
         progressPct,
         hasTarget,
@@ -3059,11 +3124,13 @@
       const receivedPct = state.annualGoal > 0 ? Math.min(100, Math.round((sum.yearReceived / state.annualGoal) * 100)) : 0;
       const pnlUp = sum.pnl >= 0;
 
-      const buyHits = loadTargetPlans().map(resolvePlanMetrics).filter((x) => x.status === 'hit');
-      const buyAlertHtml = buyHits.length > 0 ? `
-        <button id="btn-go-plans" class="w-full text-left rounded-2xl bg-amber-500/15 border border-amber-400/35 hover:bg-amber-500/20 px-4 py-2.5 flex items-center justify-between gap-2 transition">
-          <div class="text-xs text-amber-200 font-semibold truncate">🔥 有 <strong>${buyHits.length}</strong> 只标的已达到目标买点股息率：${escapeHtml(buyHits.slice(0, 3).map((x) => x.plan.name).join('、'))}${buyHits.length > 3 ? ' 等' : ''}</div>
-          <span class="text-[11px] font-bold text-amber-300 shrink-0">去查看 ›</span>
+      const _planMetricsOv = loadTargetPlans().map(resolvePlanMetrics);
+      const buyHits = _planMetricsOv.filter((x) => x.status === 'hit');
+      const sellHits = _planMetricsOv.filter((x) => x.status === 'sell_hit');
+      const buyAlertHtml = (buyHits.length > 0 || sellHits.length > 0) ? `
+        <button id="btn-go-plans" class="w-full text-left rounded-2xl ${sellHits.length > 0 ? 'bg-rose-500/15 border-rose-400/35 hover:bg-rose-500/20' : 'bg-amber-500/15 border-amber-400/35 hover:bg-amber-500/20'} border px-4 py-2.5 flex items-center justify-between gap-2 transition">
+          <div class="text-xs ${sellHits.length > 0 ? 'text-rose-200' : 'text-amber-200'} font-semibold truncate">${sellHits.length > 0 ? `🚨 有 <strong>${sellHits.length}</strong> 只到达卖点` : ''}${sellHits.length > 0 && buyHits.length > 0 ? ' · ' : ''}${buyHits.length > 0 ? `🔥 有 <strong>${buyHits.length}</strong> 只到达买点` : ''}：${escapeHtml((sellHits.length > 0 ? sellHits : buyHits).slice(0, 3).map((x) => x.plan.name).join('、'))}</div>
+          <span class="text-[11px] font-bold ${sellHits.length > 0 ? 'text-rose-300' : 'text-amber-300'} shrink-0">去查看 ›</span>
         </button>` : '';
       const curMo = new Date().getMonth() + 1;
       const dueDivs = state.holdings.filter((h) => (h.payMonths || [6, 12]).map(Number).includes(curMo));
@@ -3699,6 +3766,13 @@
         market: stockHoldings[0] ? stockHoldings[0].market : 'A股',
         targetShares: 1000,
         buyYieldPct: 5.0,
+        buyRules: [
+          { yieldPct: 5.0, mode: 'pct', value: 100 }
+        ],
+        sellRules: [
+          { yieldPct: 3.5, mode: 'pct', value: 50 },
+          { yieldPct: 2.5, mode: 'pct', value: 100 }
+        ],
         refPrice: stockHoldings[0] ? Number(stockHoldings[0].price || 0) : 0,
         annualDivPS: stockHoldings[0] ? Number(stockHoldings[0].annualDivPerShare || 0) : 0,
         note: ''
@@ -3754,6 +3828,22 @@
                 <input id="pl-yield" type="number" min="0" step="0.1" required value="${Number(p.buyYieldPct || 0)}" class="w-full px-2.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-blue-300 font-bold text-sm tabular" />
               </div>
             </div>
+            <div class="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-3">
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-semibold text-slate-300">自定义买入策略（股息率触发）</label>
+                <button type="button" id="btn-pl-add-buy-rule" class="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-400/30 hover:bg-amber-500/30 text-[11px] font-bold text-amber-200 transition">+ 添加档位</button>
+              </div>
+              <div id="pl-buy-rules-list" class="space-y-2"></div>
+              <p class="text-[10px] text-slate-500 mt-1.5">股息率高于设定值时触发买入；比例 % 按当前待补缺口股数（满仓时按计划股数）折算。</p>
+            </div>
+            <div class="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-3">
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-semibold text-slate-300">自定义卖出策略（股息率触发）</label>
+                <button type="button" id="btn-pl-add-rule" class="px-2.5 py-1 rounded-xl bg-rose-500/20 border border-rose-400/30 hover:bg-rose-500/30 text-[11px] font-bold text-rose-200 transition">+ 添加档位</button>
+              </div>
+              <div id="pl-sell-rules-list" class="space-y-2"></div>
+              <p class="text-[10px] text-slate-500 mt-1.5">支持按「卖出比例 %」或「固定股数」自由组合任意档位，自动反算卖出价。</p>
+            </div>
             <div id="pl-manual-price-wrap" class="grid grid-cols-2 gap-2.5 ${p.holdingId ? 'hidden' : ''}">
               <div>
                 <label class="block text-xs font-semibold text-slate-400 mb-1">参考现价（原币）</label>
@@ -3801,6 +3891,63 @@
         }
       };
 
+      const initialBuyRules = Array.isArray(p.buyRules)
+        ? p.buyRules.map((r) => ({ yieldPct: r.yieldPct, mode: r.mode === 'shares' ? 'shares' : 'pct', value: r.value }))
+        : (Number(p.buyYieldPct) > 0 ? [{ yieldPct: Number(p.buyYieldPct), mode: 'pct', value: 100 }] : []);
+      const buyRulesListEl = document.getElementById('pl-buy-rules-list');
+      const addBuyRuleRow = (rule = { yieldPct: '', mode: 'pct', value: 50 }) => {
+        const row = document.createElement('div');
+        row.className = 'pl-buy-rule-row flex items-center gap-1.5';
+        row.innerHTML = `
+          <div class="flex items-center gap-1 bg-[#161e2e] border border-white/10 rounded-xl px-2 py-1.5 shrink-0">
+            <span class="text-[10px] text-slate-400">≥</span>
+            <input type="number" step="0.1" min="0" value="${rule.yieldPct !== '' && Number(rule.yieldPct) > 0 ? Number(rule.yieldPct) : ''}" placeholder="5.0" class="pl-br-yield w-12 bg-transparent text-amber-300 font-bold text-xs tabular focus:outline-none text-right" />
+            <span class="text-[10px] text-slate-400">%</span>
+          </div>
+          <select class="pl-br-mode bg-[#161e2e] border border-white/10 rounded-xl px-2 py-1.5 text-[11px] text-slate-200 font-semibold shrink-0">
+            <option value="pct" ${rule.mode !== 'shares' ? 'selected' : ''}>买比例%</option>
+            <option value="shares" ${rule.mode === 'shares' ? 'selected' : ''}>买股数</option>
+          </select>
+          <input type="number" step="1" min="1" value="${rule.value !== '' && Number(rule.value) > 0 ? Number(rule.value) : ''}" placeholder="50" class="pl-br-val w-full min-w-0 bg-[#161e2e] border border-white/10 rounded-xl px-2 py-1.5 text-blue-300 font-bold text-xs tabular text-right focus:outline-none" />
+          <button type="button" class="pl-br-del px-2 py-1.5 rounded-xl bg-white/[0.05] hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 text-xs shrink-0">✕</button>
+        `;
+        row.querySelector('.pl-br-del').onclick = () => row.remove();
+        buyRulesListEl.appendChild(row);
+      };
+      initialBuyRules.forEach(addBuyRuleRow);
+      const addBuyRuleBtn = document.getElementById('btn-pl-add-buy-rule');
+      if (addBuyRuleBtn) addBuyRuleBtn.onclick = () => addBuyRuleRow({ yieldPct: '', mode: 'pct', value: 30 });
+
+      const initialRules = Array.isArray(p.sellRules)
+        ? p.sellRules.map((r) => ({ yieldPct: r.yieldPct, mode: r.mode === 'shares' ? 'shares' : 'pct', value: r.value }))
+        : [
+            ...(Number(p.sellHalfYieldPct) > 0 ? [{ yieldPct: Number(p.sellHalfYieldPct), mode: 'pct', value: 50 }] : []),
+            ...(Number(p.sellAllYieldPct) > 0 ? [{ yieldPct: Number(p.sellAllYieldPct), mode: 'pct', value: 100 }] : [])
+          ];
+      const rulesListEl = document.getElementById('pl-sell-rules-list');
+      const addRuleRow = (rule = { yieldPct: '', mode: 'pct', value: 50 }) => {
+        const row = document.createElement('div');
+        row.className = 'pl-rule-row flex items-center gap-1.5';
+        row.innerHTML = `
+          <div class="flex items-center gap-1 bg-[#161e2e] border border-white/10 rounded-xl px-2 py-1.5 shrink-0">
+            <span class="text-[10px] text-slate-400">≤</span>
+            <input type="number" step="0.1" min="0" value="${rule.yieldPct !== '' && Number(rule.yieldPct) > 0 ? Number(rule.yieldPct) : ''}" placeholder="3.5" class="pl-r-yield w-12 bg-transparent text-rose-300 font-bold text-xs tabular focus:outline-none text-right" />
+            <span class="text-[10px] text-slate-400">%</span>
+          </div>
+          <select class="pl-r-mode bg-[#161e2e] border border-white/10 rounded-xl px-2 py-1.5 text-[11px] text-slate-200 font-semibold shrink-0">
+            <option value="pct" ${rule.mode !== 'shares' ? 'selected' : ''}>卖比例%</option>
+            <option value="shares" ${rule.mode === 'shares' ? 'selected' : ''}>卖股数</option>
+          </select>
+          <input type="number" step="1" min="1" value="${rule.value !== '' && Number(rule.value) > 0 ? Number(rule.value) : ''}" placeholder="50" class="pl-r-val w-full min-w-0 bg-[#161e2e] border border-white/10 rounded-xl px-2 py-1.5 text-amber-300 font-bold text-xs tabular text-right focus:outline-none" />
+          <button type="button" class="pl-r-del px-2 py-1.5 rounded-xl bg-white/[0.05] hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 text-xs shrink-0">✕</button>
+        `;
+        row.querySelector('.pl-r-del').onclick = () => row.remove();
+        rulesListEl.appendChild(row);
+      };
+      initialRules.forEach(addRuleRow);
+      const addRuleBtn = document.getElementById('btn-pl-add-rule');
+      if (addRuleBtn) addRuleBtn.onclick = () => addRuleRow({ yieldPct: '', mode: 'pct', value: 30 });
+
       const fetchPlBtn = document.getElementById('btn-pl-fetch-price');
       if (fetchPlBtn) {
         fetchPlBtn.onclick = async () => {
@@ -3844,7 +3991,24 @@
           code: (document.getElementById('pl-code').value || '').trim().toUpperCase(),
           market: document.getElementById('pl-market').value,
           targetShares: Math.max(0, Number(document.getElementById('pl-target').value) || 0),
-          buyYieldPct: Math.max(0, Number(document.getElementById('pl-yield').value) || 0),
+          buyRules: Array.from(document.querySelectorAll('#pl-buy-rules-list .pl-buy-rule-row')).map((row) => ({
+            yieldPct: Math.max(0, Number(row.querySelector('.pl-br-yield').value) || 0),
+            mode: row.querySelector('.pl-br-mode').value === 'shares' ? 'shares' : 'pct',
+            value: Math.max(0, Number(row.querySelector('.pl-br-val').value) || 0)
+          })).filter((r) => r.yieldPct > 0 && r.value > 0),
+          buyYieldPct: (() => {
+            const firstYield = Math.max(0, Number(document.getElementById('pl-yield').value) || 0);
+            const rules = Array.from(document.querySelectorAll('#pl-buy-rules-list .pl-buy-rule-row'))
+              .map((row) => Math.max(0, Number(row.querySelector('.pl-br-yield').value) || 0))
+              .filter((v) => v > 0)
+              .sort((a, b) => a - b);
+            return rules.length > 0 ? rules[0] : firstYield;
+          })(),
+          sellRules: Array.from(document.querySelectorAll('#pl-sell-rules-list .pl-rule-row')).map((row) => ({
+            yieldPct: Math.max(0, Number(row.querySelector('.pl-r-yield').value) || 0),
+            mode: row.querySelector('.pl-r-mode').value === 'shares' ? 'shares' : 'pct',
+            value: Math.max(0, Number(row.querySelector('.pl-r-val').value) || 0)
+          })).filter((r) => r.yieldPct > 0 && r.value > 0),
           refPrice: Math.max(0, Number(document.getElementById('pl-ref-price').value) || 0),
           annualDivPS: Math.max(0, Number(document.getElementById('pl-ref-div').value) || 0),
           note: (document.getElementById('pl-note').value || '').trim()
@@ -3924,11 +4088,13 @@
       const plans = loadTargetPlans();
       const metrics = plans.map(resolvePlanMetrics);
       const hitCount = metrics.filter((m) => m.status === 'hit').length;
+      const sellHitCount = metrics.filter((m) => m.status === 'sell_hit').length;
       const reachedCount = metrics.filter((m) => m.isReached).length;
       const totalGapCny = metrics.reduce((s, m) => s + m.estBuyCostCny, 0);
 
       const filtered = metrics.filter((m) => {
         if (planFilter === 'hit') return m.status === 'hit';
+        if (planFilter === 'sell') return m.status === 'sell_hit';
         if (planFilter === 'gap') return !m.isReached;
         if (planFilter === 'done') return m.isReached;
         return true;
@@ -3967,6 +4133,7 @@
             ${[
               ['all', `全部 (${metrics.length})`],
               ['hit', `🔥 已到买点 (${hitCount})`],
+              ['sell', `🚨 已到卖点 (${sellHitCount})`],
               ['gap', `待补仓 (${metrics.length - reachedCount})`],
               ['done', `已达标 (${reachedCount})`]
             ].map(([key, label]) => `
@@ -3986,13 +4153,20 @@
           ` : `
             <div class="space-y-3">
               ${filtered.map((m) => {
-                const statusBadge = m.status === 'hit'
-                  ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/35 font-bold">🔥 已到买点</span>`
-                  : m.status === 'near'
-                    ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 font-semibold">接近买点</span>`
-                    : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-400 border border-white/10 font-semibold">等待回调</span>`;
+                const statusBadge = m.status === 'sell_hit' && m.topTriggeredSell
+                  ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-300 border border-rose-400/40 font-bold">🚨 触发卖点 · ${escapeHtml(m.topTriggeredSell.unitLabel)}</span>`
+                  : m.status === 'hit'
+                    ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/35 font-bold">🔥 触发买点${m.topTriggeredBuy ? ' · ' + escapeHtml(m.topTriggeredBuy.unitLabel) : ''}</span>`
+                    : m.status === 'near'
+                      ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 font-semibold">接近买点</span>`
+                      : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-400 border border-white/10 font-semibold">等待回调</span>`;
+                const cardBorder = m.status === 'sell_hit'
+                  ? 'border-rose-400/40'
+                  : m.status === 'hit'
+                    ? 'border-amber-400/35'
+                    : 'border-white/[0.08]';
                 return `
-                  <div class="rounded-2xl bg-white/[0.04] border ${m.status === 'hit' ? 'border-amber-400/35' : 'border-white/[0.08]'} p-3.5 sm:p-4">
+                  <div class="rounded-2xl bg-white/[0.04] border ${cardBorder} p-3.5 sm:p-4">
                     <div class="flex items-start justify-between gap-2">
                       <div class="min-w-0">
                         <div class="flex items-center gap-1.5 flex-wrap">
@@ -4037,6 +4211,26 @@
                         <p class="text-slate-400">达标预计年息</p>
                         <p class="font-bold tabular mt-0.5 text-slate-100">${fmt(m.targetAnnualDivCny)}</p>
                       </div>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2 text-[11px]">
+                      ${m.buyTiers.map((t) => `
+                        <div class="rounded-xl ${t.triggered ? 'bg-amber-500/20 border-amber-400/45' : 'bg-amber-500/[0.08] border-amber-400/20'} border px-2.5 py-1.5">
+                          <p class="text-amber-200/90 text-[10px] truncate">${t.triggered ? '🔥 ' : ''}≥${t.yieldPct.toFixed(1)}% · ${escapeHtml(t.unitLabel)}</p>
+                          <div class="flex items-baseline justify-between gap-1 mt-0.5">
+                            <span class="font-bold tabular text-amber-300">${t.buyPrice > 0 ? t.buyPrice.toFixed(3) : '-'}</span>
+                            <span class="text-[10px] text-slate-400 tabular">${t.buyShares > 0 ? `≈${t.buyShares.toLocaleString()}股` : ''}</span>
+                          </div>
+                        </div>
+                      `).join('')}
+                      ${m.sellTiers.map((t) => `
+                        <div class="rounded-xl ${t.triggered ? 'bg-rose-500/20 border-rose-400/45' : 'bg-rose-500/[0.07] border-rose-400/20'} border px-2.5 py-1.5">
+                          <p class="text-rose-200/90 text-[10px] truncate">${t.triggered ? '🚨 ' : ''}≤${t.yieldPct.toFixed(1)}% · ${escapeHtml(t.unitLabel)}</p>
+                          <div class="flex items-baseline justify-between gap-1 mt-0.5">
+                            <span class="font-bold tabular text-rose-300">${t.sellPrice > 0 ? t.sellPrice.toFixed(3) : '-'}</span>
+                            <span class="text-[10px] text-slate-400 tabular">${t.sellShares > 0 ? `≈${t.sellShares.toLocaleString()}股` : ''}</span>
+                          </div>
+                        </div>
+                      `).join('')}
                     </div>
                   </div>
                 `;
