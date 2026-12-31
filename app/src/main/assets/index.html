@@ -865,21 +865,28 @@
     function resolvePlanMetrics(plan) {
       const h = plan.holdingId
         ? (state.holdings || []).find((x) => x.id === plan.holdingId)
-        : (state.holdings || []).find((x) => x.code && plan.code && String(x.code).trim().toUpperCase() === String(plan.code).trim().toUpperCase() && x.market === plan.market);
+        : (state.holdings || []).find((x) => Number(x.shares) > 0 && x.code && plan.code && String(x.code).trim().toUpperCase() === String(plan.code).trim().toUpperCase() && x.market === plan.market);
+      const taxFx = loadTaxFxPrefs();
       const currentShares = h ? Math.max(0, Number(h.shares) || 0) : 0;
-      const currentPrice = h ? Math.max(0, Number(h.currentPrice) || 0) : Math.max(0, Number(plan.refPrice) || 0);
+      const rawHPrice = h ? Number(h.price != null ? h.price : h.currentPrice) : 0;
+      const currentPrice = h ? Math.max(0, rawHPrice || Number(plan.refPrice) || 0) : Math.max(0, Number(plan.refPrice) || 0);
       const annualDivPS = h ? Math.max(0, Number(h.annualDivPerShare) || 0) : Math.max(0, Number(plan.annualDivPS) || 0);
-      const fx = h ? Math.max(0.01, Number(h.fxRate) || 1) : (plan.market === '港股' ? (loadTaxFxPrefs().hkdRate || 0.92) : (plan.market === '美股' ? (loadTaxFxPrefs().usdRate || 7.25) : 1));
+      const fx = h ? Math.max(0.01, Number(h.fxRate) || 1) : (plan.market === '港股' ? (taxFx.hkdRate || 0.92) : (plan.market === '美股' ? (taxFx.usdRate || 7.25) : 1));
+      const isHkTax = Boolean(state.hkTaxEnabled) && plan.market === '港股';
+      const isUsTax = plan.market === '美股' && taxFx.usTaxPct > 0;
+      const taxFactor = isHkTax ? 0.8 : (isUsTax ? (1 - taxFx.usTaxPct / 100) : 1);
+      const effDivPS = annualDivPS * taxFactor;
       const targetShares = Math.max(0, Number(plan.targetShares) || 0);
       const buyYieldPct = Math.max(0, Number(plan.buyYieldPct) || 0);
 
-      const remainingShares = Math.max(0, targetShares - currentShares);
-      const progressPct = targetShares > 0 ? Math.min(100, (currentShares / targetShares) * 100) : 100;
-      const isReached = targetShares > 0 && currentShares >= targetShares;
+      const hasTarget = targetShares > 0;
+      const remainingShares = hasTarget ? Math.max(0, targetShares - currentShares) : 0;
+      const progressPct = hasTarget ? Math.min(100, (currentShares / targetShares) * 100) : 0;
+      const isReached = hasTarget && currentShares >= targetShares;
       const estBuyCostCny = remainingShares * currentPrice * fx;
-      const currentYieldPct = currentPrice > 0 ? (annualDivPS / currentPrice) * 100 : 0;
-      const buyPrice = (buyYieldPct > 0 && annualDivPS > 0) ? (annualDivPS / (buyYieldPct / 100)) : 0;
-      const targetAnnualDivCny = targetShares * annualDivPS * fx;
+      const currentYieldPct = currentPrice > 0 ? (effDivPS / currentPrice) * 100 : 0;
+      const buyPrice = (buyYieldPct > 0 && effDivPS > 0) ? (effDivPS / (buyYieldPct / 100)) : 0;
+      const targetAnnualDivCny = targetShares * effDivPS * fx;
 
       let status = 'waiting';
       if (buyYieldPct > 0 && currentYieldPct > 0) {
@@ -898,6 +905,7 @@
         buyYieldPct,
         remainingShares,
         progressPct,
+        hasTarget,
         isReached,
         estBuyCostCny,
         currentYieldPct,
@@ -905,6 +913,90 @@
         targetAnnualDivCny,
         status
       };
+    }
+
+    function fetchTencentQuotesMap(items) {
+      return new Promise((resolve) => {
+        const mapped = items.map((x) => ({ item: x, sym: toTencentSymbol(x) })).filter((x) => x.sym);
+        const uniqueSyms = Array.from(new Set(mapped.map((x) => x.sym)));
+        if (uniqueSyms.length === 0) { resolve({}); return; }
+        const script = document.createElement('script');
+        script.charset = 'gbk';
+        script.src = `https://qt.gtimg.cn/q=${uniqueSyms.join(',')}&_tp=${Date.now()}`;
+        let done = false;
+        const finish = (out) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (script.parentNode) script.parentNode.removeChild(script);
+          resolve(out);
+        };
+        const timer = setTimeout(() => finish({}), 7000);
+        script.onload = () => {
+          const out = {};
+          uniqueSyms.forEach((sym) => {
+            const raw = window['v_' + sym];
+            if (typeof raw === 'string' && raw.includes('~')) {
+              const parts = raw.split('~');
+              const price = Number(parts[3]);
+              if (isFinite(price) && price > 0) {
+                out[sym] = { price, name: String(parts[1] || '').trim() };
+              }
+            }
+          });
+          finish(out);
+        };
+        script.onerror = () => finish({});
+        document.head.appendChild(script);
+      });
+    }
+
+    async function refreshPlanQuotes() {
+      const plans = loadTargetPlans();
+      if (plans.length === 0) {
+        showToast('暂无可刷新的建仓计划标的', 'info');
+        return;
+      }
+      const btn = document.getElementById('btn-refresh-plan-quotes');
+      const spin = document.getElementById('plan-quote-spin');
+      if (btn) btn.disabled = true;
+      if (spin) spin.classList.add('animate-spin');
+      try {
+        const queryList = plans.map((p) => {
+          const h = p.holdingId ? (state.holdings || []).find((x) => x.id === p.holdingId) : null;
+          return { code: (h && h.code) || p.code || '', market: (h && h.market) || p.market || 'A股', ref: p, h };
+        });
+        const qMap = await fetchTencentQuotesMap(queryList);
+        let updatedHoldings = 0;
+        let updatedWatch = 0;
+        const nextPlans = plans.map((p) => {
+          const h = p.holdingId ? (state.holdings || []).find((x) => x.id === p.holdingId) : null;
+          const sym = toTencentSymbol({ code: (h && h.code) || p.code || '', market: (h && h.market) || p.market || 'A股' });
+          const q = sym ? qMap[sym] : null;
+          if (!q) return p;
+          if (h) {
+            h.price = Number(q.price.toFixed(3));
+            updatedHoldings++;
+          } else {
+            updatedWatch++;
+          }
+          return Object.assign({}, p, { refPrice: Number(q.price.toFixed(3)) });
+        });
+        if (updatedHoldings + updatedWatch > 0) {
+          saveTargetPlans(nextPlans);
+          if (updatedHoldings > 0) {
+            setLastQuoteSyncNow();
+            saveState();
+          }
+          render();
+          showToast(`已刷新 ${updatedHoldings + updatedWatch} 只标的现价（持仓 ${updatedHoldings} · 观察 ${updatedWatch}）`);
+        } else {
+          showToast('未获取到有效行情，请检查代码或网络', 'info');
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+        if (spin) spin.classList.remove('animate-spin');
+      }
     }
 
     function calcLastYearDivPerShare(h) {
@@ -1640,7 +1732,7 @@
 
               <div class="grid grid-cols-3 gap-2.5">
                 <div>
-                  <label class="block text-xs font-semibold text-slate-400 mb-1">持有股/份 *</label>
+                  <label class="block text-xs font-semibold text-slate-400 mb-1">持有股数 *</label>
                   <input id="hf-shares" type="number" min="0" step="0.01" value="${initialMode === 'stock' ? h.shares : ''}" placeholder="1000" class="w-full px-3 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 placeholder:text-slate-500 text-sm font-bold tabular" />
                 </div>
                 <div>
@@ -2022,7 +2114,7 @@
           const price = Math.max(0, Number(document.getElementById('hf-price').value || 0));
           const annualDiv = Math.max(0, Number(document.getElementById('hf-div').value || 0));
           if (!name) { showToast('请填写股票/ETF 简称', 'warn'); hfName.focus(); return; }
-          if (shares <= 0) { showToast('请填写持有股/份数量', 'warn'); document.getElementById('hf-shares').focus(); return; }
+          if (shares <= 0) { showToast('请填写持有股数', 'warn'); document.getElementById('hf-shares').focus(); return; }
           data = {
             id: isEdit ? existing.id : 'h' + Date.now() + Math.random().toString(16).slice(2, 5),
             name,
@@ -3317,7 +3409,7 @@
                         ? `本金 ${fmt(m.valueTotal)} · 年化 ${m.yieldOnPrice.toFixed(2)}% · 月均利息 ${fmt(m.annualDiv / 12)} · 付息月 ${(h.payMonths || []).length === 12 ? '每月' : (h.payMonths || []).join('/')}`
                         : ['副业收入', '房租收租', '版权内容'].includes(h.market)
                         ? `被动现金流项目 · 月均 ${fmt(m.annualDiv / 12)} · 到账月 ${(h.payMonths || []).length === 12 ? '每月' : (h.payMonths || []).join('/')}`
-                        : `${h.shares} 份 · 现价 ${h.price} · 成本 ${h.cost} · 派息月 ${(h.payMonths || []).join('/')}`}
+                        : `${h.shares} ${h.market === '基金/ETF' ? '份' : '股'} · 现价 ${h.price} · 成本 ${h.cost} · 派息月 ${(h.payMonths || []).join('/')}`}
                     </p>
                   </div>
 
@@ -3564,6 +3656,38 @@
       `;
     }
 
+    function ensurePlanInHoldings(plan) {
+      if (!plan) return null;
+      const codeNorm = String(plan.code || '').trim().toUpperCase();
+      let h = plan.holdingId
+        ? (state.holdings || []).find((x) => x.id === plan.holdingId)
+        : (state.holdings || []).find((x) =>
+            x.market === plan.market &&
+            ((codeNorm && codeNorm !== '-' && String(x.code || '').trim().toUpperCase() === codeNorm) ||
+              String(x.name || '').trim() === String(plan.name || '').trim())
+          );
+      if (h) return { holding: h, created: false };
+
+      const taxFx = loadTaxFxPrefs();
+      const fxRate = plan.market === '港股' ? (taxFx.hkdRate || 0.92) : (plan.market === '美股' ? (taxFx.usdRate || 7.25) : 1);
+      const refPrice = Math.max(0, Number(plan.refPrice) || 0);
+      h = {
+        id: 'h' + Date.now() + Math.random().toString(16).slice(2, 5),
+        name: String(plan.name || '').trim(),
+        code: (codeNorm && codeNorm !== '-') ? codeNorm : '-',
+        market: ['A股', '港股', '美股', '基金/ETF'].includes(plan.market) ? plan.market : 'A股',
+        fxRate,
+        shares: 0,
+        cost: refPrice,
+        price: refPrice,
+        annualDivPerShare: Math.max(0, Number(plan.annualDivPS) || 0),
+        payMonths: [6, 12]
+      };
+      state.holdings.push(h);
+      try { saveCustomCatalogItem(h); } catch (e) {}
+      return { holding: h, created: true };
+    }
+
     function openPlanModal(existingPlan = null) {
       const stockHoldings = (state.holdings || []).filter((h) => ['A股', '港股', '美股', '基金/ETF'].includes(h.market));
       const isEdit = Boolean(existingPlan);
@@ -3575,7 +3699,7 @@
         market: stockHoldings[0] ? stockHoldings[0].market : 'A股',
         targetShares: 1000,
         buyYieldPct: 5.0,
-        refPrice: stockHoldings[0] ? Number(stockHoldings[0].currentPrice || 0) : 0,
+        refPrice: stockHoldings[0] ? Number(stockHoldings[0].price || 0) : 0,
         annualDivPS: stockHoldings[0] ? Number(stockHoldings[0].annualDivPerShare || 0) : 0,
         note: ''
       };
@@ -3605,7 +3729,10 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-400 mb-1">代码</label>
-                <input id="pl-code" value="${escapeHtml(p.code || '')}" placeholder="例如：600900" class="w-full px-3 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 text-sm" />
+                <div class="flex gap-1.5">
+                  <input id="pl-code" value="${escapeHtml(p.code || '')}" placeholder="如：600519" class="w-full min-w-0 px-3 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 text-sm" />
+                  <button type="button" id="btn-pl-fetch-price" class="px-2.5 py-2 rounded-2xl bg-blue-600/25 border border-blue-400/35 hover:bg-blue-600/40 text-blue-200 text-[11px] font-bold shrink-0 transition">拉价</button>
+                </div>
               </div>
             </div>
             <div class="grid grid-cols-3 gap-2.5">
@@ -3620,7 +3747,7 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-400 mb-1">计划持有股数</label>
-                <input id="pl-target" type="number" min="0" step="1" required value="${Number(p.targetShares || 0)}" class="w-full px-2.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-amber-300 font-bold text-sm tabular" />
+                <input id="pl-target" type="number" min="1" step="1" required value="${Number(p.targetShares || 0) > 0 ? Number(p.targetShares) : 1000}" class="w-full px-2.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-amber-300 font-bold text-sm tabular" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-400 mb-1">买点股息率(%)</label>
@@ -3641,6 +3768,10 @@
               <label class="block text-xs font-semibold text-slate-400 mb-1">备注（可选）</label>
               <input id="pl-note" value="${escapeHtml(p.note || '')}" placeholder="如：每跌 5% 加仓 200 股" class="w-full px-3 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 text-sm" />
             </div>
+            <label id="pl-sync-holding-wrap" class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none ${p.holdingId ? 'hidden' : ''}">
+              <input id="pl-sync-holding" type="checkbox" class="w-4 h-4 accent-amber-400" />
+              <span>同时加入「资产」股票持仓（0 股观察，已存在则自动关联）</span>
+            </label>
             <div class="flex gap-2 pt-2">
               <button type="button" data-close-modal class="flex-1 py-2.5 rounded-2xl border border-white/10 bg-white/[0.04] font-semibold text-sm text-slate-300">取消</button>
               <button type="submit" class="flex-1 py-2.5 rounded-2xl btn-gold-primary text-slate-950 font-extrabold text-sm">保存计划</button>
@@ -3658,19 +3789,54 @@
           document.getElementById('pl-name').value = h.name || '';
           document.getElementById('pl-code').value = h.code || '';
           document.getElementById('pl-market').value = h.market || 'A股';
-          document.getElementById('pl-ref-price').value = Number(h.currentPrice || 0);
+          document.getElementById('pl-ref-price').value = Number(h.price || 0);
           document.getElementById('pl-ref-div').value = Number(h.annualDivPerShare || 0);
           manualWrap.classList.add('hidden');
+          const sw = document.getElementById('pl-sync-holding-wrap');
+          if (sw) sw.classList.add('hidden');
         } else {
           manualWrap.classList.remove('hidden');
+          const sw = document.getElementById('pl-sync-holding-wrap');
+          if (sw) sw.classList.remove('hidden');
         }
       };
+
+      const fetchPlBtn = document.getElementById('btn-pl-fetch-price');
+      if (fetchPlBtn) {
+        fetchPlBtn.onclick = async () => {
+          const codeVal = (document.getElementById('pl-code').value || '').trim();
+          const mktVal = document.getElementById('pl-market').value || 'A股';
+          if (!codeVal) { showToast('请先输入证券代码', 'info'); return; }
+          fetchPlBtn.disabled = true;
+          fetchPlBtn.textContent = '...';
+          try {
+            const sym = toTencentSymbol({ code: codeVal, market: mktVal });
+            const qMap = await fetchTencentQuotesMap([{ code: codeVal, market: mktVal }]);
+            const q = sym ? qMap[sym] : null;
+            if (q && q.price > 0) {
+              document.getElementById('pl-ref-price').value = Number(q.price.toFixed(3));
+              if (!document.getElementById('pl-name').value.trim() && q.name) {
+                document.getElementById('pl-name').value = q.name;
+              }
+              manualWrap.classList.remove('hidden');
+              showToast(`已拉取 ${q.name || codeVal} 现价：${q.price.toFixed(3)}`);
+            } else {
+              showToast('未获取到该代码行情，请检查代码与市场', 'info');
+            }
+          } finally {
+            fetchPlBtn.disabled = false;
+            fetchPlBtn.textContent = '拉价';
+          }
+        };
+      }
 
       document.getElementById('plan-form').onsubmit = (e) => {
         e.preventDefault();
         const hid = sel.value || '';
         const name = (document.getElementById('pl-name').value || '').trim();
         if (!name) return;
+        const tShares = Math.max(0, Number(document.getElementById('pl-target').value) || 0);
+        if (tShares <= 0) { showToast('计划持有股数需大于 0', 'info'); return; }
         const item = {
           id: p.id,
           holdingId: hid,
@@ -3683,13 +3849,35 @@
           annualDivPS: Math.max(0, Number(document.getElementById('pl-ref-div').value) || 0),
           note: (document.getElementById('pl-note').value || '').trim()
         };
+        // 始终尝试写入「自定义股票」自动补全库（内置字典已有则自动跳过）
+        const rememberedCustom = saveCustomCatalogItem({
+          name: item.name,
+          code: item.code || '-',
+          market: item.market,
+          price: item.refPrice,
+          annualDivPerShare: item.annualDivPS,
+          payMonths: [6, 12]
+        });
+        const syncChk = document.getElementById('pl-sync-holding');
+        let syncedCreated = false;
+        if (!item.holdingId && syncChk && syncChk.checked) {
+          const res = ensurePlanInHoldings(item);
+          if (res && res.holding) {
+            item.holdingId = res.holding.id;
+            syncedCreated = res.created;
+            saveState();
+          }
+        }
         const list = loadTargetPlans();
         const idx = list.findIndex((x) => x.id === p.id);
         if (idx >= 0) list[idx] = item;
         else list.unshift(item);
         saveTargetPlans(list);
         closeModal();
-        showToast(isEdit ? '已更新建仓计划' : '已新增建仓计划');
+        const parts = [isEdit ? '已更新建仓计划' : '已新增建仓计划'];
+        if (rememberedCustom) parts.push('已加入自定义股票库');
+        if (syncedCreated) parts.push('已同步至资产持仓');
+        showToast(parts.join(' · '));
         render();
       };
     }
@@ -3769,6 +3957,7 @@
               <p class="text-[11px] text-slate-400 mt-0.5">设置计划持有股数与买点股息率，自动计算还差多少股、补仓金额与目标买入价。</p>
             </div>
             <div class="flex items-center gap-2">
+              <button id="btn-refresh-plan-quotes" class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-blue-500/20 text-xs font-semibold text-blue-200 transition flex items-center gap-1"><span id="plan-quote-spin">🔄</span><span>刷新现价</span></button>
               <button id="btn-import-holdings-plan" class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-white/[0.12] text-xs font-semibold text-slate-200 transition">导入持仓</button>
               <button id="btn-add-plan" class="px-3.5 py-1.5 rounded-xl btn-gold-primary text-slate-950 text-xs font-extrabold transition">+ 新增计划</button>
             </div>
@@ -3815,6 +4004,7 @@
                         <p class="text-[11px] text-slate-400 mt-0.5 tabular">代码：${escapeHtml(m.plan.code || '-')}${m.holding ? '' : ' · 仅观察（未持仓）'}${m.plan.note ? ' · ' + escapeHtml(m.plan.note) : ''}</p>
                       </div>
                       <div class="flex items-center gap-1.5 shrink-0">
+                        ${!m.holding ? `<button data-promote-plan="${escapeHtml(m.plan.id)}" class="px-2.5 py-1 rounded-xl bg-blue-600/25 border border-blue-400/35 hover:bg-blue-600/40 text-[11px] font-semibold text-blue-200">加入持仓</button>` : ''}
                         <button data-edit-plan="${escapeHtml(m.plan.id)}" class="px-2.5 py-1 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-blue-500/20 text-[11px] font-semibold text-slate-200">编辑</button>
                         <button data-del-plan="${escapeHtml(m.plan.id)}" class="px-2 py-1 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-rose-500/20 text-[11px] font-semibold text-slate-400 hover:text-rose-300">删除</button>
                       </div>
@@ -3823,7 +4013,7 @@
                     <div class="mt-3">
                       <div class="flex items-center justify-between text-[11px] mb-1">
                         <span class="text-slate-300 tabular">当前 <strong class="text-slate-100">${m.currentShares.toLocaleString()}</strong> / 计划 <strong class="text-amber-300">${m.targetShares.toLocaleString()}</strong> 股</span>
-                        <span class="font-bold tabular ${m.isReached ? 'text-indigo-300' : 'text-blue-300'}">${m.isReached ? '已满仓' : `还差 ${m.remainingShares.toLocaleString()} 股`}（${m.progressPct.toFixed(1)}%）</span>
+                        <span class="font-bold tabular ${m.isReached ? 'text-indigo-300' : 'text-blue-300'}">${!m.hasTarget ? '未设目标股数' : (m.isReached ? '已满仓' : (m.currentShares === 0 ? `未建仓 · 还差 ${m.remainingShares.toLocaleString()} 股` : `还差 ${m.remainingShares.toLocaleString()} 股`))}（${m.progressPct.toFixed(1)}%）</span>
                       </div>
                       <div class="h-2 rounded-full bg-white/[0.07] overflow-hidden">
                         <div class="h-full rounded-full ${m.isReached ? 'bg-indigo-400' : (m.status === 'hit' ? 'bg-amber-400' : 'bg-blue-500')}" style="width:${m.progressPct.toFixed(1)}%"></div>
@@ -3841,7 +4031,7 @@
                       </div>
                       <div class="rounded-xl bg-black/20 px-2.5 py-1.5">
                         <p class="text-slate-400">补仓预计资金</p>
-                        <p class="font-bold tabular mt-0.5 text-blue-300">${m.isReached ? '¥0' : fmt(m.estBuyCostCny)}</p>
+                        <p class="font-bold tabular mt-0.5 text-blue-300">${m.isReached ? '¥0' : (m.hasTarget && m.currentPrice > 0 ? fmt(m.estBuyCostCny) : '请填现价')}</p>
                       </div>
                       <div class="rounded-xl bg-black/20 px-2.5 py-1.5">
                         <p class="text-slate-400">达标预计年息</p>
@@ -3915,12 +4105,29 @@
       const emptyAdd = document.getElementById('btn-empty-add');
       if (emptyAdd) emptyAdd.onclick = () => openHoldingModal(null);
 
+      const refPlanQuoteBtn = document.getElementById('btn-refresh-plan-quotes');
+      if (refPlanQuoteBtn) refPlanQuoteBtn.onclick = refreshPlanQuotes;
       const addPlanBtn = document.getElementById('btn-add-plan');
       if (addPlanBtn) addPlanBtn.onclick = () => openPlanModal(null);
       const impPlanBtn = document.getElementById('btn-import-holdings-plan');
       if (impPlanBtn) impPlanBtn.onclick = importHoldingsToPlans;
       document.querySelectorAll('[data-plan-filter]').forEach((b) => {
         b.onclick = () => { planFilter = b.dataset.planFilter; render(); };
+      });
+      document.querySelectorAll('[data-promote-plan]').forEach((b) => {
+        b.onclick = () => {
+          const list = loadTargetPlans();
+          const idx = list.findIndex((x) => x.id === b.dataset.promotePlan);
+          if (idx === -1) return;
+          const res = ensurePlanInHoldings(list[idx]);
+          if (res && res.holding) {
+            list[idx].holdingId = res.holding.id;
+            saveTargetPlans(list);
+            saveState();
+            showToast(res.created ? `已将「${list[idx].name}」加入资产持仓（0股观察）` : `已自动关联已有持仓「${res.holding.name}」`);
+            render();
+          }
+        };
       });
       document.querySelectorAll('[data-edit-plan]').forEach((b) => {
         b.onclick = () => {
