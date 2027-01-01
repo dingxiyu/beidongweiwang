@@ -1085,7 +1085,8 @@
       const isUsTax = h.market === '美股' && taxFx.usTaxPct > 0;
       const taxFactor = isHkTax ? 0.8 : (isUsTax ? (1 - taxFx.usTaxPct / 100) : 1);
       const divPS = totalReceived / (shares * fx * taxFactor);
-      return isFinite(divPS) && divPS > 0 ? { divPS: Number(divPS.toFixed(4)), totalReceived, count: recs.length } : null;
+      const months = Array.from(new Set(recs.map((d) => Number(String(d.date || '').slice(5, 7))).filter((m) => m >= 1 && m <= 12))).sort((a, b) => a - b);
+      return isFinite(divPS) && divPS > 0 ? { divPS: Number(divPS.toFixed(4)), totalReceived, count: recs.length, months } : null;
     }
 
     function extractAShareSixDigitCode(h) {
@@ -1151,23 +1152,27 @@
       const ttm = items.filter((x) => x.dateStr >= cutoffStr);
       if (ttm.length > 0) {
         const sum = ttm.reduce((s, x) => s + x.divPS, 0);
+        const months = Array.from(new Set(ttm.map((x) => Number(x.dateStr.slice(5, 7))).filter((m) => m >= 1 && m <= 12))).sort((a, b) => a - b);
         return {
           divPS: Number(sum.toFixed(4)),
           count: ttm.length,
+          months,
           source: 'em_report',
           badge: sourceLabel,
-          note: `${sourceLabel}近12个月${ttm.length}笔合计 ${sum.toFixed(4)} /股`
+          note: `${sourceLabel}近12个月${ttm.length}笔合计 ${sum.toFixed(4)} /股${months.length ? ` · 派息月 ${months.join('/')}月` : ''}`
         };
       }
       const latestYear = items.map((x) => x.year).sort().pop();
       const sameYear = items.filter((x) => x.year === latestYear);
       const sum = sameYear.reduce((s, x) => s + x.divPS, 0);
+      const months = Array.from(new Set(sameYear.map((x) => Number(x.dateStr.slice(5, 7))).filter((m) => m >= 1 && m <= 12))).sort((a, b) => a - b);
       return {
         divPS: Number(sum.toFixed(4)),
         count: sameYear.length,
+        months,
         source: 'em_report',
         badge: sourceLabel,
-        note: `${sourceLabel}${latestYear}年${sameYear.length}笔合计 ${sum.toFixed(4)} /股`
+        note: `${sourceLabel}${latestYear}年${sameYear.length}笔合计 ${sum.toFixed(4)} /股${months.length ? ` · 派息月 ${months.join('/')}月` : ''}`
       };
     }
 
@@ -1191,12 +1196,14 @@
       });
       if (events.length === 0) return null;
       const sum = events.reduce((s, x) => s + x.val, 0);
+      const months = Array.from(new Set(events.map((x) => Number(x.dateStr.slice(5, 7))).filter((m) => m >= 1 && m <= 12))).sort((a, b) => a - b);
       return {
         divPS: Number(sum.toFixed(4)),
         count: events.length,
+        months,
         source: 'tiantian_fhsp',
         badge: '天天基金FHSP',
-        note: `天天基金近一年${events.length}次分红合计 ${sum.toFixed(4)} 元/份`
+        note: `天天基金近一年${events.length}次分红合计 ${sum.toFixed(4)} 元/份${months.length ? ` · 派息月 ${months.join('/')}月` : ''}`
       };
     }
 
@@ -1298,7 +1305,11 @@
             </div>
             <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400 shrink-0 ml-2">✕</button>
           </div>
-          <div class="flex flex-wrap gap-1.5 text-[10px] font-semibold mb-3">${pills}</div>
+          <div class="flex flex-wrap gap-1.5 text-[10px] font-semibold mb-2">${pills}</div>
+          <label class="flex items-center gap-2 text-[11px] text-slate-300 mb-3 cursor-pointer select-none bg-white/[0.03] border border-white/[0.08] rounded-xl px-3 py-1.5">
+            <input id="rd-sync-months" type="checkbox" checked class="w-3.5 h-3.5 accent-amber-400" />
+            <span>同时根据真实除息/实收记录自动更新分红月份（<span class="font-mono text-[10px]">payMonths</span>）</span>
+          </label>
           <div class="space-y-2 max-h-72 overflow-y-auto pr-1 mb-4">
             ${results.map((r) => {
               const autoCheck = r.source !== 'none';
@@ -1361,14 +1372,22 @@
       });
       if (applyBtn) {
         applyBtn.onclick = () => {
+          const syncMonthsEl = document.getElementById('rd-sync-months');
+          const syncMonths = syncMonthsEl ? syncMonthsEl.checked : false;
           let updated = 0;
+          let updatedMonths = 0;
           document.querySelectorAll('.rd-chk').forEach((chk) => {
             if (!chk.checked) return;
+            const rObj = results.find((x) => x.h.id === chk.dataset.hid);
             const h = state.holdings.find((x) => x.id === chk.dataset.hid);
             const inp = document.querySelector(`[data-rd-val="${chk.dataset.hid}"]`);
             const v = Number(inp ? inp.value : 0);
             if (h && isFinite(v) && v >= 0) {
               h.annualDivPerShare = Number(v.toFixed(4));
+              if (syncMonths && rObj && Array.isArray(rObj.months) && rObj.months.length > 0) {
+                h.payMonths = rObj.months.slice();
+                updatedMonths++;
+              }
               updated++;
             }
           });
@@ -1376,7 +1395,10 @@
             setLastDivSyncNow();
             saveState();
             render();
-            showToast(`已更新 ${updated} 只标的每股年股息`);
+            showToast(updatedMonths > 0
+              ? `已更新 ${updated} 只每股年股息（含 ${updatedMonths} 只分红月份）`
+              : `已更新 ${updated} 只标的每股年股息`
+            );
           } else {
             showToast('未勾选任何变更，已保留原值', 'info');
           }
@@ -1403,11 +1425,11 @@
         const results = await Promise.all(targets.map(async (h) => {
           const online = await fetchMultiSourceDividend(h);
           if (online && online.divPS > 0) {
-            return { h, source: online.source, badge: online.badge, newDivPS: online.divPS, note: online.note };
+            return { h, source: online.source, badge: online.badge, newDivPS: online.divPS, months: Array.isArray(online.months) ? online.months : [], note: online.note };
           }
           const ly = calcLastYearDivPerShare(h);
           if (ly) {
-            return { h, source: 'lastyear', badge: '去年实收折算', newDivPS: ly.divPS, note: `各接口未返回 · 按${CURRENT_YEAR - 1}年实收${ly.count}笔折算` };
+            return { h, source: 'lastyear', badge: '去年实收折算', newDivPS: ly.divPS, months: Array.isArray(ly.months) ? ly.months : [], note: `各接口未返回 · 按${CURRENT_YEAR - 1}年实收${ly.count}笔折算${ly.months && ly.months.length ? ` · ${ly.months.join('/')}月` : ''}` };
           }
           return { h, source: 'none', badge: '保持原值', newDivPS: null, note: `各接口未返回且无${CURRENT_YEAR - 1}年实收记录` };
         }));
@@ -2911,6 +2933,10 @@
             window.NativeSQLite.resetAll();
           }
           localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(TARGET_PLANS_KEY);
+          localStorage.removeItem(MATURITY_KEY);
+          localStorage.removeItem(REPAY_START_KEY);
+          if (typeof planExpandedIds !== 'undefined' && planExpandedIds && typeof planExpandedIds.clear === 'function') planExpandedIds.clear();
         } catch (e) {}
         saveState();
         closeModal();
@@ -3841,7 +3867,7 @@
                 </div>
               </div>
             </div>
-            <div class="grid grid-cols-3 gap-2.5">
+            <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label class="block text-xs font-semibold text-slate-400 mb-1">市场</label>
                 <select id="pl-market" class="w-full px-2.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 text-sm">
@@ -3854,10 +3880,6 @@
               <div>
                 <label class="block text-xs font-semibold text-slate-400 mb-1">计划持有股数</label>
                 <input id="pl-target" type="number" min="1" step="1" required value="${Number(p.targetShares || 0) > 0 ? Number(p.targetShares) : 1000}" class="w-full px-2.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-amber-300 font-bold text-sm tabular" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-400 mb-1">买点股息率(%)</label>
-                <input id="pl-yield" type="number" min="0" step="0.1" required value="${Number(p.buyYieldPct || 0)}" class="w-full px-2.5 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-blue-300 font-bold text-sm tabular" />
               </div>
             </div>
             <div class="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-3">
@@ -4067,12 +4089,11 @@
             value: Math.max(0, Number(row.querySelector('.pl-br-val').value) || 0)
           })).filter((r) => r.yieldPct > 0 && r.value > 0),
           buyYieldPct: (() => {
-            const firstYield = Math.max(0, Number(document.getElementById('pl-yield').value) || 0);
             const rules = Array.from(document.querySelectorAll('#pl-buy-rules-list .pl-buy-rule-row'))
               .map((row) => Math.max(0, Number(row.querySelector('.pl-br-yield').value) || 0))
               .filter((v) => v > 0)
               .sort((a, b) => a - b);
-            return rules.length > 0 ? rules[0] : firstYield;
+            return rules.length > 0 ? rules[0] : 0;
           })(),
           sellRules: Array.from(document.querySelectorAll('#pl-sell-rules-list .pl-rule-row')).map((row) => ({
             yieldPct: Math.max(0, Number(row.querySelector('.pl-r-yield').value) || 0),
@@ -4128,7 +4149,7 @@
       stockHoldings.forEach((h) => {
         if (existingIds.has(h.id)) return;
         const curShares = Math.max(0, Number(h.shares) || 0);
-        const curPrice = Math.max(0, Number(h.currentPrice) || 0);
+        const curPrice = Math.max(0, Number(h.price != null ? h.price : h.currentPrice) || 0);
         const curYield = curPrice > 0 ? ((Number(h.annualDivPerShare) || 0) / curPrice) * 100 : 5.0;
         const sugBuyYield = Math.max(3.0, Number((curYield + 0.5).toFixed(1)));
         list.push({
@@ -4139,6 +4160,7 @@
           market: h.market,
           targetShares: curShares > 0 ? curShares : 1000,
           buyYieldPct: sugBuyYield,
+          buyRules: [{ yieldPct: sugBuyYield, mode: 'pct', value: 100 }],
           refPrice: curPrice,
           annualDivPS: Number(h.annualDivPerShare || 0),
           note: ''
