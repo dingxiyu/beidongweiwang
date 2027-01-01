@@ -2764,6 +2764,49 @@
       return Promise.resolve();
     }
 
+    function saveExportFile(fname, content, mimeType) {
+      // ① Android 原生 MediaStore Downloads（直接写入手机「文件管理 / Download」）
+      if (window.AndroidUI && typeof window.AndroidUI.exportFile === 'function') {
+        try {
+          const savedPath = String(window.AndroidUI.exportFile(fname, content, mimeType) || '').trim();
+          if (savedPath) {
+            showToast(`已保存到手机：${savedPath}`);
+            return true;
+          }
+          showToast('写入手机下载目录失败，请点「复制文本」备份', 'warn');
+          return false;
+        } catch (e) {
+          showToast('调用原生保存失败，请点「复制文本」备份', 'warn');
+          return false;
+        }
+      }
+      // ② iOS 原生分享面板（支持「存储到文件」）
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nativeExport) {
+        try {
+          window.webkit.messageHandlers.nativeExport.postMessage({ filename: fname, content: content, mimeType: mimeType });
+          showToast(`已打开系统分享，请选择「存储到文件」`);
+          return true;
+        } catch (e) {}
+      }
+      // ③ 浏览器常规下载
+      try {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`已触发下载：${fname}`);
+        return true;
+      } catch (e) {
+        copyFallback(content).then(() => showToast('当前环境不支持直接下载，已复制文本到剪贴板', 'info'));
+        return false;
+      }
+    }
+
     function openExportModal() {
       const extras = {
         customCatalog: loadCustomCatalog(),
@@ -2791,22 +2834,7 @@
         </div>
       `);
       document.getElementById('btn-copy-json').onclick = () => copyFallback(payload).then(() => showToast('已复制备份文本到剪贴板'));
-      document.getElementById('btn-dl-json').onclick = () => {
-        try {
-          const blob = new Blob([payload], { type: 'application/json' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = fname;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          URL.revokeObjectURL(url);
-          showToast(`已导出 ${fname}`);
-        } catch (e) {
-          showToast('当前环境不支持直接下载，请点「复制文本」', 'warn');
-        }
-      };
+      document.getElementById('btn-dl-json').onclick = () => saveExportFile(fname, payload, 'application/json');
     }
 
     function openImportModal() {
@@ -4662,20 +4690,7 @@
       });
       const csv = '\uFEFF' + rows.map((r) => r.map(esc).join(',')).join('\n');
       const fname = `beidongweiwang_${todayStr()}.csv`;
-      try {
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = fname;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        showToast(`已导出 ${fname}`);
-      } catch (e) {
-        copyFallback(csv).then(() => showToast('当前环境已复制 CSV 文本到剪贴板', 'info'));
-      }
+      saveExportFile(fname, csv, 'text/csv');
     }
     const expCsvBtn = document.getElementById('btn-export-csv');
     if (expCsvBtn) expCsvBtn.onclick = exportCSV;

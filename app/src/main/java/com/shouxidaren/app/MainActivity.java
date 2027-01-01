@@ -1,8 +1,14 @@
 package com.shouxidaren.app;
 
 import android.annotation.SuppressLint;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -11,6 +17,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -91,6 +101,53 @@ public class MainActivity extends AppCompatActivity {
                     decor.setSystemUiVisibility(flags);
                 } catch (Exception ignored) {}
             });
+        }
+
+        @JavascriptInterface
+        public String exportFile(String filename, String content, String mimeType) {
+            try {
+                String safeName = (filename == null || filename.trim().isEmpty()) ? "backup.json" : filename.trim();
+                String safeMime = (mimeType == null || mimeType.trim().isEmpty()) ? "application/octet-stream" : mimeType.trim();
+                byte[] bytes = (content == null ? "" : content).getBytes(StandardCharsets.UTF_8);
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, safeMime);
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                    ContentResolver resolver = getContentResolver();
+                    Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) return "";
+                    try (OutputStream os = resolver.openOutputStream(uri)) {
+                        if (os == null) return "";
+                        os.write(bytes);
+                        os.flush();
+                    }
+                    return "Download/" + safeName;
+                } else {
+                    File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                    if (dir != null && (dir.exists() || dir.mkdirs())) {
+                        File out = new File(dir, safeName);
+                        try (FileOutputStream fos = new FileOutputStream(out)) {
+                            fos.write(bytes);
+                            fos.flush();
+                        }
+                        return "Download/" + safeName;
+                    }
+                    File fallbackDir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    if (fallbackDir != null && (fallbackDir.exists() || fallbackDir.mkdirs())) {
+                        File out = new File(fallbackDir, safeName);
+                        try (FileOutputStream fos = new FileOutputStream(out)) {
+                            fos.write(bytes);
+                            fos.flush();
+                        }
+                        return out.getAbsolutePath();
+                    }
+                    return "";
+                }
+            } catch (Exception e) {
+                return "";
+            }
         }
     }
 }
