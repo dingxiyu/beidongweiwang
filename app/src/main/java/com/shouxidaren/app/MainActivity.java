@@ -1,8 +1,10 @@
 package com.shouxidaren.app;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -11,11 +13,14 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.view.View;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -26,6 +31,8 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private ShouXiDaRenDbHelper dbHelper;
+    private ValueCallback<Uri[]> filePathCallback;
+    private ActivityResultLauncher<Intent> fileChooserLauncher;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -34,6 +41,28 @@ public class MainActivity extends AppCompatActivity {
         getWindow().setStatusBarColor(Color.parseColor("#080B12"));
 
         dbHelper = new ShouXiDaRenDbHelper(this);
+
+        fileChooserLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (filePathCallback == null) return;
+                    Uri[] uris = null;
+                    if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                        Uri dataUri = result.getData().getData();
+                        if (dataUri != null) {
+                            uris = new Uri[]{ dataUri };
+                        } else if (result.getData().getClipData() != null && result.getData().getClipData().getItemCount() > 0) {
+                            int count = result.getData().getClipData().getItemCount();
+                            uris = new Uri[count];
+                            for (int i = 0; i < count; i++) {
+                                uris[i] = result.getData().getClipData().getItemAt(i).getUri();
+                            }
+                        }
+                    }
+                    filePathCallback.onReceiveValue(uris);
+                    filePathCallback = null;
+                }
+        );
 
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
@@ -47,7 +76,27 @@ public class MainActivity extends AppCompatActivity {
         webView.addJavascriptInterface(new SQLiteBridge(), "NativeSQLite");
         webView.addJavascriptInterface(new UIBridge(), "AndroidUI");
         webView.setWebViewClient(new WebViewClient());
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                    filePathCallback = null;
+                }
+                filePathCallback = callback;
+                try {
+                    Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    // 使用 */* 避免部分国产 ROM 将 .json 文件置灰无法选中
+                    intent.setType("*/*");
+                    fileChooserLauncher.launch(Intent.createChooser(intent, "选择 JSON 备份文件"));
+                    return true;
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
+                }
+            }
+        });
         webView.loadUrl("file:///android_asset/index.html");
         setContentView(webView);
 
@@ -65,6 +114,10 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (filePathCallback != null) {
+            filePathCallback.onReceiveValue(null);
+            filePathCallback = null;
+        }
         if (dbHelper != null) dbHelper.close();
         super.onDestroy();
     }
