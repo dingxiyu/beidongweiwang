@@ -846,6 +846,10 @@
 
     const TARGET_PLANS_KEY = 'beidongweiwang_target_plans';
     let planFilter = 'all';
+    let planMarketFilter = 'all';
+    let planSearchQuery = '';
+    let planSortBy = 'status';
+    let planExpandedIds = new Set();
 
     function loadTargetPlans() {
       try {
@@ -3851,8 +3855,12 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-400 mb-1">预计年股息/股（原币）</label>
-                <input id="pl-ref-div" type="number" min="0" step="0.0001" value="${Number(p.annualDivPS || 0)}" class="w-full px-3 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 text-sm tabular" />
+                <div class="flex gap-1.5">
+                  <input id="pl-ref-div" type="number" min="0" step="0.0001" value="${Number(p.annualDivPS || 0)}" class="w-full min-w-0 px-3 py-2 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-100 text-sm tabular" />
+                  <button type="button" id="btn-pl-fetch-div" class="px-2.5 py-2 rounded-2xl bg-amber-500/20 border border-amber-400/35 hover:bg-amber-500/35 text-amber-200 text-[11px] font-bold shrink-0 transition">拉息</button>
+                </div>
               </div>
+              <p id="pl-div-hint" class="hidden col-span-2 text-[10px] text-amber-200/85 bg-amber-500/[0.08] border border-amber-400/20 rounded-xl px-2.5 py-1.5"></p>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-400 mb-1">备注（可选）</label>
@@ -3977,6 +3985,40 @@
         };
       }
 
+      const fetchDivBtn = document.getElementById('btn-pl-fetch-div');
+      const divHintEl = document.getElementById('pl-div-hint');
+      if (fetchDivBtn) {
+        fetchDivBtn.onclick = async () => {
+          const codeVal = (document.getElementById('pl-code').value || '').trim();
+          const mktVal = document.getElementById('pl-market').value || 'A股';
+          const nameVal = (document.getElementById('pl-name').value || '').trim();
+          if (!codeVal) { showToast('请先输入证券代码', 'info'); return; }
+          fetchDivBtn.disabled = true;
+          fetchDivBtn.textContent = '...';
+          try {
+            const res = await fetchMultiSourceDividend({ code: codeVal, market: mktVal, name: nameVal });
+            if (res && res.divPS > 0) {
+              document.getElementById('pl-ref-div').value = Number(res.divPS.toFixed(4));
+              manualWrap.classList.remove('hidden');
+              if (divHintEl) {
+                divHintEl.textContent = `来源：${res.note || res.badge}（如有误差可直接手动修改）`;
+                divHintEl.classList.remove('hidden');
+              }
+              showToast(`已拉取每股年股息：${res.divPS.toFixed(4)}（${res.badge}）`);
+            } else {
+              if (divHintEl) {
+                divHintEl.textContent = '各接口暂未获取到该代码的分红数据，请直接手动输入每股年股息。';
+                divHintEl.classList.remove('hidden');
+              }
+              showToast('未获取到股息数据，可手动填写', 'info');
+            }
+          } finally {
+            fetchDivBtn.disabled = false;
+            fetchDivBtn.textContent = '拉息';
+          }
+        };
+      }
+
       document.getElementById('plan-form').onsubmit = (e) => {
         e.preventDefault();
         const hid = sel.value || '';
@@ -4092,13 +4134,33 @@
       const reachedCount = metrics.filter((m) => m.isReached).length;
       const totalGapCny = metrics.reduce((s, m) => s + m.estBuyCostCny, 0);
 
-      const filtered = metrics.filter((m) => {
-        if (planFilter === 'hit') return m.status === 'hit';
-        if (planFilter === 'sell') return m.status === 'sell_hit';
-        if (planFilter === 'gap') return !m.isReached;
-        if (planFilter === 'done') return m.isReached;
-        return true;
-      });
+      const q = planSearchQuery.trim().toLowerCase();
+      const statusRank = { sell_hit: 0, hit: 1, near: 2, waiting: 3 };
+
+      const filtered = metrics
+        .filter((m) => {
+          if (planFilter === 'hit' && m.status !== 'hit') return false;
+          if (planFilter === 'sell' && m.status !== 'sell_hit') return false;
+          if (planFilter === 'gap' && m.isReached) return false;
+          if (planFilter === 'done' && !m.isReached) return false;
+          if (planMarketFilter !== 'all' && m.plan.market !== planMarketFilter) return false;
+          if (q) {
+            const hay = `${m.plan.name || ''} ${m.plan.code || ''} ${m.plan.note || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          if (planSortBy === 'yield') return b.currentYieldPct - a.currentYieldPct;
+          if (planSortBy === 'gap') return b.estBuyCostCny - a.estBuyCostCny;
+          if (planSortBy === 'progress') return a.progressPct - b.progressPct;
+          const sr = (statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9);
+          if (sr !== 0) return sr;
+          return b.currentYieldPct - a.currentYieldPct;
+        });
+
+      const allFilteredExpanded = filtered.length > 0 && filtered.every((m) => planExpandedIds.has(m.plan.id));
+      const marketsInUse = Array.from(new Set(metrics.map((m) => m.plan.market)));
 
       return `
         <section class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
@@ -4119,25 +4181,25 @@
         <section class="bento-card rounded-3xl p-4 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-1.5">🎯 建仓计划与买点监控</h2>
-              <p class="text-[11px] text-slate-400 mt-0.5">设置计划持有股数与买点股息率，自动计算还差多少股、补仓金额与目标买入价。</p>
+              <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-1.5">🎯 建仓计划与买卖点监控</h2>
+              <p class="text-[11px] text-slate-400 mt-0.5">默认折叠为精简行，点击任意标的即可展开多档买卖策略与明细。</p>
             </div>
-            <div class="flex items-center gap-2">
-              <button id="btn-refresh-plan-quotes" class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-blue-500/20 text-xs font-semibold text-blue-200 transition flex items-center gap-1"><span id="plan-quote-spin">🔄</span><span>刷新现价</span></button>
-              <button id="btn-import-holdings-plan" class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-white/[0.12] text-xs font-semibold text-slate-200 transition">导入持仓</button>
-              <button id="btn-add-plan" class="px-3.5 py-1.5 rounded-xl btn-gold-primary text-slate-950 text-xs font-extrabold transition">+ 新增计划</button>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button id="btn-refresh-plan-quotes" class="px-2.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-blue-500/20 text-xs font-semibold text-blue-200 transition flex items-center gap-1"><span id="plan-quote-spin">🔄</span><span>刷新现价</span></button>
+              <button id="btn-import-holdings-plan" class="px-2.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-white/[0.12] text-xs font-semibold text-slate-200 transition">导入持仓</button>
+              <button id="btn-add-plan" class="px-3 py-1.5 rounded-xl btn-gold-primary text-slate-950 text-xs font-extrabold transition">+ 新增计划</button>
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-1.5 mb-4">
+          <div class="flex flex-wrap gap-1.5 mb-2.5">
             ${[
               ['all', `全部 (${metrics.length})`],
-              ['hit', `🔥 已到买点 (${hitCount})`],
-              ['sell', `🚨 已到卖点 (${sellHitCount})`],
+              ['hit', `🔥 买点 (${hitCount})`],
+              ['sell', `🚨 卖点 (${sellHitCount})`],
               ['gap', `待补仓 (${metrics.length - reachedCount})`],
               ['done', `已达标 (${reachedCount})`]
             ].map(([key, label]) => `
-              <button data-plan-filter="${key}" class="px-3 py-1 rounded-full text-[11px] font-semibold transition border ${
+              <button data-plan-filter="${key}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition border ${
                 planFilter === key
                   ? 'bg-blue-600/90 text-white border-blue-400/50'
                   : 'bg-white/[0.04] text-slate-300 border-white/10 hover:bg-white/[0.08]'
@@ -4145,93 +4207,123 @@
             `).join('')}
           </div>
 
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <input id="plan-search-input" type="search" value="${escapeHtml(planSearchQuery)}" placeholder="搜索名称 / 代码…" class="flex-1 min-w-[140px] px-3 py-1.5 rounded-xl border border-white/10 bg-[#161e2e] text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-400" />
+            <select id="plan-market-select" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-[#161e2e] text-xs text-slate-200 font-semibold">
+              <option value="all" ${planMarketFilter === 'all' ? 'selected' : ''}>全部市场</option>
+              ${['A股', '基金/ETF', '港股', '美股'].filter((mk) => marketsInUse.includes(mk) || planMarketFilter === mk).map((mk) =>
+                `<option value="${mk}" ${planMarketFilter === mk ? 'selected' : ''}>${mk}</option>`
+              ).join('')}
+            </select>
+            <select id="plan-sort-select" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-[#161e2e] text-xs text-slate-200 font-semibold">
+              <option value="status" ${planSortBy === 'status' ? 'selected' : ''}>按触发优先</option>
+              <option value="yield" ${planSortBy === 'yield' ? 'selected' : ''}>按股息率高→低</option>
+              <option value="gap" ${planSortBy === 'gap' ? 'selected' : ''}>按补仓金额高→低</option>
+              <option value="progress" ${planSortBy === 'progress' ? 'selected' : ''}>按进度低→高</option>
+            </select>
+            ${filtered.length > 0 ? `<button id="btn-plan-toggle-all" class="px-2.5 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-white/[0.1] text-xs font-semibold text-slate-300 shrink-0">${allFilteredExpanded ? '收起全部' : '展开全部'}</button>` : ''}
+          </div>
+
           ${filtered.length === 0 ? `
             <div class="rounded-2xl bg-white/[0.03] border border-dashed border-white/10 py-10 text-center">
               <p class="text-sm text-slate-300 font-semibold">${plans.length === 0 ? '还没有建仓计划' : '当前筛选下暂无标的'}</p>
-              <p class="text-xs text-slate-500 mt-1">${plans.length === 0 ? '点击「导入持仓」一键带入现有股票/ETF，或点「+ 新增计划」添加观察标的。' : '切换上方筛选条件试试。'}</p>
+              <p class="text-xs text-slate-500 mt-1">${plans.length === 0 ? '点击「导入持仓」一键带入现有股票/ETF，或点「+ 新增计划」添加观察标的。' : '切换上方筛选条件或清空搜索关键词试试。'}</p>
             </div>
           ` : `
-            <div class="space-y-3">
+            <div class="space-y-2">
               ${filtered.map((m) => {
+                const isOpen = planExpandedIds.has(m.plan.id);
                 const statusBadge = m.status === 'sell_hit' && m.topTriggeredSell
-                  ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-300 border border-rose-400/40 font-bold">🚨 触发卖点 · ${escapeHtml(m.topTriggeredSell.unitLabel)}</span>`
+                  ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-500/25 text-rose-300 border border-rose-400/40 font-bold shrink-0">🚨 ${escapeHtml(m.topTriggeredSell.unitLabel)}</span>`
                   : m.status === 'hit'
-                    ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/35 font-bold">🔥 触发买点${m.topTriggeredBuy ? ' · ' + escapeHtml(m.topTriggeredBuy.unitLabel) : ''}</span>`
+                    ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/35 font-bold shrink-0">🔥 买点${m.topTriggeredBuy ? '·' + escapeHtml(m.topTriggeredBuy.unitLabel) : ''}</span>`
                     : m.status === 'near'
-                      ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 font-semibold">接近买点</span>`
-                      : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.06] text-slate-400 border border-white/10 font-semibold">等待回调</span>`;
+                      ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 font-semibold shrink-0">接近买点</span>`
+                      : `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-white/[0.06] text-slate-400 border border-white/10 font-semibold shrink-0">等待</span>`;
                 const cardBorder = m.status === 'sell_hit'
                   ? 'border-rose-400/40'
                   : m.status === 'hit'
                     ? 'border-amber-400/35'
                     : 'border-white/[0.08]';
+                const unitWord = m.plan.market === '基金/ETF' ? '份' : '股';
                 return `
-                  <div class="rounded-2xl bg-white/[0.04] border ${cardBorder} p-3.5 sm:p-4">
-                    <div class="flex items-start justify-between gap-2">
-                      <div class="min-w-0">
+                  <div class="rounded-2xl bg-white/[0.04] border ${cardBorder} overflow-hidden transition">
+                    <button type="button" data-toggle-plan="${escapeHtml(m.plan.id)}" class="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-white/[0.03] transition">
+                      <div class="min-w-0 flex-1">
                         <div class="flex items-center gap-1.5 flex-wrap">
                           <span class="text-sm font-extrabold truncate">${escapeHtml(m.plan.name)}</span>
-                          <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.07] text-slate-300">${escapeHtml(m.plan.market)}</span>
+                          <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.07] text-slate-400 shrink-0">${escapeHtml(m.plan.market)}</span>
                           ${statusBadge}
-                          ${m.isReached ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-semibold">已达标</span>` : ''}
+                          ${m.isReached ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-semibold shrink-0">达标</span>` : ''}
                         </div>
-                        <p class="text-[11px] text-slate-400 mt-0.5 tabular">代码：${escapeHtml(m.plan.code || '-')}${m.holding ? '' : ' · 仅观察（未持仓）'}${m.plan.note ? ' · ' + escapeHtml(m.plan.note) : ''}</p>
+                        <div class="flex items-center gap-2 mt-1">
+                          <div class="w-16 h-1.5 rounded-full bg-white/[0.08] overflow-hidden shrink-0">
+                            <div class="h-full rounded-full ${m.isReached ? 'bg-indigo-400' : (m.status === 'hit' ? 'bg-amber-400' : (m.status === 'sell_hit' ? 'bg-rose-400' : 'bg-blue-500'))}" style="width:${m.progressPct.toFixed(1)}%"></div>
+                          </div>
+                          <span class="text-[10px] text-slate-400 tabular truncate">${m.isReached ? '已满仓' : (!m.hasTarget ? '未设目标' : `差${m.remainingShares.toLocaleString()}${unitWord}`)} · ${m.progressPct.toFixed(0)}%</span>
+                        </div>
                       </div>
-                      <div class="flex items-center gap-1.5 shrink-0">
-                        ${!m.holding ? `<button data-promote-plan="${escapeHtml(m.plan.id)}" class="px-2.5 py-1 rounded-xl bg-blue-600/25 border border-blue-400/35 hover:bg-blue-600/40 text-[11px] font-semibold text-blue-200">加入持仓</button>` : ''}
-                        <button data-edit-plan="${escapeHtml(m.plan.id)}" class="px-2.5 py-1 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-blue-500/20 text-[11px] font-semibold text-slate-200">编辑</button>
-                        <button data-del-plan="${escapeHtml(m.plan.id)}" class="px-2 py-1 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-rose-500/20 text-[11px] font-semibold text-slate-400 hover:text-rose-300">删除</button>
+                      <div class="flex items-center gap-2 shrink-0 text-right">
+                        <div>
+                          <p class="text-xs font-extrabold tabular ${m.status === 'hit' ? 'text-amber-300' : (m.status === 'sell_hit' ? 'text-rose-300' : 'text-slate-100')}">${m.currentYieldPct.toFixed(2)}%</p>
+                          <p class="text-[10px] text-slate-400 tabular">${m.currentPrice > 0 ? m.currentPrice.toFixed(2) : '-'}</p>
+                        </div>
+                        <span class="text-slate-400 text-xs w-4 text-center">${isOpen ? '▾' : '▸'}</span>
                       </div>
-                    </div>
+                    </button>
 
-                    <div class="mt-3">
-                      <div class="flex items-center justify-between text-[11px] mb-1">
-                        <span class="text-slate-300 tabular">当前 <strong class="text-slate-100">${m.currentShares.toLocaleString()}</strong> / 计划 <strong class="text-amber-300">${m.targetShares.toLocaleString()}</strong> 股</span>
-                        <span class="font-bold tabular ${m.isReached ? 'text-indigo-300' : 'text-blue-300'}">${!m.hasTarget ? '未设目标股数' : (m.isReached ? '已满仓' : (m.currentShares === 0 ? `未建仓 · 还差 ${m.remainingShares.toLocaleString()} 股` : `还差 ${m.remainingShares.toLocaleString()} 股`))}（${m.progressPct.toFixed(1)}%）</span>
-                      </div>
-                      <div class="h-2 rounded-full bg-white/[0.07] overflow-hidden">
-                        <div class="h-full rounded-full ${m.isReached ? 'bg-indigo-400' : (m.status === 'hit' ? 'bg-amber-400' : 'bg-blue-500')}" style="width:${m.progressPct.toFixed(1)}%"></div>
-                      </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-[11px]">
-                      <div class="rounded-xl bg-black/20 px-2.5 py-1.5">
-                        <p class="text-slate-400">当前股息率 / 买点</p>
-                        <p class="font-bold tabular mt-0.5 ${m.status === 'hit' ? 'text-amber-300' : 'text-slate-100'}">${m.currentYieldPct.toFixed(2)}% <span class="text-slate-500">/</span> <span class="text-blue-300">${m.buyYieldPct.toFixed(2)}%</span></p>
-                      </div>
-                      <div class="rounded-xl bg-black/20 px-2.5 py-1.5">
-                        <p class="text-slate-400">现价 / 目标买价</p>
-                        <p class="font-bold tabular mt-0.5 text-slate-100">${m.currentPrice > 0 ? m.currentPrice.toFixed(3) : '-'} <span class="text-slate-500">/</span> <span class="text-amber-300">${m.buyPrice > 0 ? m.buyPrice.toFixed(3) : '-'}</span></p>
-                      </div>
-                      <div class="rounded-xl bg-black/20 px-2.5 py-1.5">
-                        <p class="text-slate-400">补仓预计资金</p>
-                        <p class="font-bold tabular mt-0.5 text-blue-300">${m.isReached ? '¥0' : (m.hasTarget && m.currentPrice > 0 ? fmt(m.estBuyCostCny) : '请填现价')}</p>
-                      </div>
-                      <div class="rounded-xl bg-black/20 px-2.5 py-1.5">
-                        <p class="text-slate-400">达标预计年息</p>
-                        <p class="font-bold tabular mt-0.5 text-slate-100">${fmt(m.targetAnnualDivCny)}</p>
-                      </div>
-                    </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2 text-[11px]">
-                      ${m.buyTiers.map((t) => `
-                        <div class="rounded-xl ${t.triggered ? 'bg-amber-500/20 border-amber-400/45' : 'bg-amber-500/[0.08] border-amber-400/20'} border px-2.5 py-1.5">
-                          <p class="text-amber-200/90 text-[10px] truncate">${t.triggered ? '🔥 ' : ''}≥${t.yieldPct.toFixed(1)}% · ${escapeHtml(t.unitLabel)}</p>
-                          <div class="flex items-baseline justify-between gap-1 mt-0.5">
-                            <span class="font-bold tabular text-amber-300">${t.buyPrice > 0 ? t.buyPrice.toFixed(3) : '-'}</span>
-                            <span class="text-[10px] text-slate-400 tabular">${t.buyShares > 0 ? `≈${t.buyShares.toLocaleString()}股` : ''}</span>
+                    ${isOpen ? `
+                      <div class="px-3.5 pb-3.5 pt-2 border-t border-white/[0.06] space-y-2.5">
+                        <div class="flex items-center justify-between gap-2 text-[11px]">
+                          <p class="text-slate-400 tabular truncate">代码：${escapeHtml(m.plan.code || '-')}${m.holding ? '' : ' · 仅观察（未持仓）'}${m.plan.note ? ' · ' + escapeHtml(m.plan.note) : ''}</p>
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            ${!m.holding ? `<button data-promote-plan="${escapeHtml(m.plan.id)}" class="px-2.5 py-1 rounded-xl bg-blue-600/25 border border-blue-400/35 hover:bg-blue-600/40 text-[11px] font-semibold text-blue-200">加入持仓</button>` : ''}
+                            <button data-edit-plan="${escapeHtml(m.plan.id)}" class="px-2.5 py-1 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-blue-500/20 text-[11px] font-semibold text-slate-200">编辑</button>
+                            <button data-del-plan="${escapeHtml(m.plan.id)}" class="px-2 py-1 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-rose-500/20 text-[11px] font-semibold text-slate-400 hover:text-rose-300">删除</button>
                           </div>
                         </div>
-                      `).join('')}
-                      ${m.sellTiers.map((t) => `
-                        <div class="rounded-xl ${t.triggered ? 'bg-rose-500/20 border-rose-400/45' : 'bg-rose-500/[0.07] border-rose-400/20'} border px-2.5 py-1.5">
-                          <p class="text-rose-200/90 text-[10px] truncate">${t.triggered ? '🚨 ' : ''}≤${t.yieldPct.toFixed(1)}% · ${escapeHtml(t.unitLabel)}</p>
-                          <div class="flex items-baseline justify-between gap-1 mt-0.5">
-                            <span class="font-bold tabular text-rose-300">${t.sellPrice > 0 ? t.sellPrice.toFixed(3) : '-'}</span>
-                            <span class="text-[10px] text-slate-400 tabular">${t.sellShares > 0 ? `≈${t.sellShares.toLocaleString()}股` : ''}</span>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                          <div class="rounded-xl bg-black/20 px-2.5 py-1.5">
+                            <p class="text-slate-400">当前 / 计划</p>
+                            <p class="font-bold tabular mt-0.5 text-slate-100">${m.currentShares.toLocaleString()} / <span class="text-amber-300">${m.targetShares.toLocaleString()}</span>${unitWord}</p>
+                          </div>
+                          <div class="rounded-xl bg-black/20 px-2.5 py-1.5">
+                            <p class="text-slate-400">还差${unitWord}数</p>
+                            <p class="font-bold tabular mt-0.5 ${m.isReached ? 'text-indigo-300' : 'text-blue-300'}">${m.isReached ? '已满仓' : (!m.hasTarget ? '未设' : `${m.remainingShares.toLocaleString()}${unitWord}`)}</p>
+                          </div>
+                          <div class="rounded-xl bg-black/20 px-2.5 py-1.5">
+                            <p class="text-slate-400">补仓预计资金</p>
+                            <p class="font-bold tabular mt-0.5 text-blue-300">${m.isReached ? '¥0' : (m.hasTarget && m.currentPrice > 0 ? fmt(m.estBuyCostCny) : '请填现价')}</p>
+                          </div>
+                          <div class="rounded-xl bg-black/20 px-2.5 py-1.5">
+                            <p class="text-slate-400">达标预计年息</p>
+                            <p class="font-bold tabular mt-0.5 text-slate-100">${fmt(m.targetAnnualDivCny)}</p>
                           </div>
                         </div>
-                      `).join('')}
-                    </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                          ${m.buyTiers.map((t) => `
+                            <div class="rounded-xl ${t.triggered ? 'bg-amber-500/20 border-amber-400/45' : 'bg-amber-500/[0.08] border-amber-400/20'} border px-2.5 py-1.5">
+                              <p class="text-amber-200/90 text-[10px] truncate">${t.triggered ? '🔥 ' : ''}≥${t.yieldPct.toFixed(1)}% · ${escapeHtml(t.unitLabel)}</p>
+                              <div class="flex items-baseline justify-between gap-1 mt-0.5">
+                                <span class="font-bold tabular text-amber-300">${t.buyPrice > 0 ? t.buyPrice.toFixed(3) : '-'}</span>
+                                <span class="text-[10px] text-slate-400 tabular">${t.buyShares > 0 ? `≈${t.buyShares.toLocaleString()}${unitWord}` : ''}</span>
+                              </div>
+                            </div>
+                          `).join('')}
+                          ${m.sellTiers.map((t) => `
+                            <div class="rounded-xl ${t.triggered ? 'bg-rose-500/20 border-rose-400/45' : 'bg-rose-500/[0.07] border-rose-400/20'} border px-2.5 py-1.5">
+                              <p class="text-rose-200/90 text-[10px] truncate">${t.triggered ? '🚨 ' : ''}≤${t.yieldPct.toFixed(1)}% · ${escapeHtml(t.unitLabel)}</p>
+                              <div class="flex items-baseline justify-between gap-1 mt-0.5">
+                                <span class="font-bold tabular text-rose-300">${t.sellPrice > 0 ? t.sellPrice.toFixed(3) : '-'}</span>
+                                <span class="text-[10px] text-slate-400 tabular">${t.sellShares > 0 ? `≈${t.sellShares.toLocaleString()}${unitWord}` : ''}</span>
+                              </div>
+                            </div>
+                          `).join('')}
+                        </div>
+                      </div>
+                    ` : ''}
                   </div>
                 `;
               }).join('')}
@@ -4308,6 +4400,38 @@
       document.querySelectorAll('[data-plan-filter]').forEach((b) => {
         b.onclick = () => { planFilter = b.dataset.planFilter; render(); };
       });
+      const plSearchEl = document.getElementById('plan-search-input');
+      if (plSearchEl) {
+        plSearchEl.oninput = () => {
+          const pos = plSearchEl.selectionStart;
+          planSearchQuery = plSearchEl.value;
+          render();
+          const next = document.getElementById('plan-search-input');
+          if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch (e) {} }
+        };
+      }
+      const plMarketEl = document.getElementById('plan-market-select');
+      if (plMarketEl) plMarketEl.onchange = () => { planMarketFilter = plMarketEl.value; render(); };
+      const plSortEl = document.getElementById('plan-sort-select');
+      if (plSortEl) plSortEl.onchange = () => { planSortBy = plSortEl.value; render(); };
+      document.querySelectorAll('[data-toggle-plan]').forEach((b) => {
+        b.onclick = () => {
+          const id = b.dataset.togglePlan;
+          if (planExpandedIds.has(id)) planExpandedIds.delete(id);
+          else planExpandedIds.add(id);
+          render();
+        };
+      });
+      const plToggleAllBtn = document.getElementById('btn-plan-toggle-all');
+      if (plToggleAllBtn) {
+        plToggleAllBtn.onclick = () => {
+          const visibleIds = Array.from(document.querySelectorAll('[data-toggle-plan]')).map((el) => el.dataset.togglePlan);
+          const allOpen = visibleIds.length > 0 && visibleIds.every((id) => planExpandedIds.has(id));
+          if (allOpen) visibleIds.forEach((id) => planExpandedIds.delete(id));
+          else visibleIds.forEach((id) => planExpandedIds.add(id));
+          render();
+        };
+      }
       document.querySelectorAll('[data-promote-plan]').forEach((b) => {
         b.onclick = () => {
           const list = loadTargetPlans();
