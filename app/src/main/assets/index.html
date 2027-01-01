@@ -253,6 +253,112 @@
     }
     .animate-pop { animation: popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both; }
     .tabular { font-variant-numeric: tabular-nums; }
+  
+    /* === Modern Glass & Theme Polish v2 === */
+    :root, html[data-theme="obsidian"] {
+      --input-bg: rgba(15, 23, 42, 0.72);
+      --input-border: rgba(148, 163, 184, 0.22);
+      --input-text: #f1f5f9;
+    }
+    html[data-theme="nebula"] {
+      --input-bg: rgba(24, 18, 48, 0.74);
+      --input-border: rgba(167, 139, 250, 0.26);
+      --input-text: #f5f3ff;
+    }
+    html[data-theme="amber"] {
+      --input-bg: rgba(32, 22, 16, 0.76);
+      --input-border: rgba(251, 191, 36, 0.24);
+      --input-text: #fffbeb;
+    }
+    html[data-theme="porcelain"] {
+      --input-bg: #f8fafc;
+      --input-border: rgba(15, 23, 42, 0.14);
+      --input-text: #0f172a;
+    }
+
+    /* Unified theme-aware override for all inputs, selects, textareas previously hardcoded to #161e2e */
+    input.bg-\[\#161e2e\],
+    select.bg-\[\#161e2e\],
+    textarea.bg-\[\#161e2e\],
+    .bg-\[\#161e2e\] {
+      background-color: var(--input-bg) !important;
+      border-color: var(--input-border) !important;
+      color: var(--input-text) !important;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    input.bg-\[\#161e2e\]:focus,
+    select.bg-\[\#161e2e\]:focus,
+    textarea.bg-\[\#161e2e\]:focus {
+      border-color: rgba(59, 130, 246, 0.65) !important;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15) !important;
+      outline: none;
+    }
+    html[data-theme="porcelain"] select option {
+      background-color: #ffffff;
+      color: #0f172a;
+    }
+
+    /* Elevated Bento glass cards with subtle top specular highlight */
+    .bento-card {
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.11),
+        0 10px 30px -12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    @media (hover: hover) {
+      .bento-card:hover {
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.16),
+          0 16px 36px -14px rgba(0, 0, 0, 0.52);
+      }
+    }
+    html[data-theme="porcelain"] .bento-card {
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 8px 24px -10px rgba(15, 23, 42, 0.1);
+    }
+
+    /* Floating frosted mobile bottom navigation bar */
+    .app-mobile-nav {
+      padding: 0 12px 12px 12px !important;
+      background: transparent !important;
+      border-top: none !important;
+      pointer-events: none;
+    }
+    .app-mobile-nav > div {
+      pointer-events: auto;
+      border-radius: 22px !important;
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      background: rgba(15, 23, 42, 0.78) !important;
+      border: 1px solid rgba(255, 255, 255, 0.12) !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 14px 34px rgba(0, 0, 0, 0.42);
+    }
+    html[data-theme="porcelain"] .app-mobile-nav > div {
+      background: rgba(255, 255, 255, 0.88) !important;
+      border: 1px solid rgba(15, 23, 42, 0.1) !important;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+    }
+    .tab-btn-mobile {
+      position: relative;
+      transition: transform 0.18s ease, background 0.2s ease, color 0.2s ease;
+    }
+    .tab-btn-mobile:active {
+      transform: scale(0.95);
+    }
+
+    /* Smooth tab view fade-up micro-animation */
+    @keyframes viewFadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    #main-content > section {
+      animation: viewFadeUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    #main-content > section:nth-child(2) { animation-delay: 0.04s; }
+    #main-content > section:nth-child(3) { animation-delay: 0.08s; }
   </style>
 </head>
 <body class="min-h-screen">
@@ -1018,6 +1124,57 @@
         script.onerror = () => finish({});
         document.head.appendChild(script);
       });
+    }
+
+    async function refreshPlanDividends() {
+      const plans = loadTargetPlans();
+      if (plans.length === 0) {
+        showToast('暂无可刷新的建仓计划标的', 'info');
+        return;
+      }
+      const btn = document.getElementById('btn-refresh-plan-divs');
+      const spin = document.getElementById('plan-div-spin');
+      if (btn) btn.disabled = true;
+      if (spin) spin.classList.add('animate-spin');
+      try {
+        let updatedHoldings = 0;
+        let updatedWatch = 0;
+        const nextPlans = await Promise.all(plans.map(async (p) => {
+          const h = p.holdingId ? (state.holdings || []).find((x) => x.id === p.holdingId) : null;
+          const target = {
+            code: (h && h.code) || p.code || '',
+            market: (h && h.market) || p.market || 'A股',
+            name: (h && h.name) || p.name || ''
+          };
+          const res = await fetchMultiSourceDividend(target);
+          if (res && res.divPS > 0) {
+            const val = Number(res.divPS.toFixed(4));
+            if (h) {
+              h.annualDivPerShare = val;
+              if (Array.isArray(res.months) && res.months.length > 0) h.payMonths = res.months.slice();
+              updatedHoldings++;
+            } else {
+              updatedWatch++;
+            }
+            return Object.assign({}, p, { annualDivPS: val });
+          }
+          return p;
+        }));
+        if (updatedHoldings + updatedWatch > 0) {
+          saveTargetPlans(nextPlans);
+          if (updatedHoldings > 0) {
+            setLastDivSyncNow();
+            saveState();
+          }
+          render();
+          showToast(`已刷新 ${updatedHoldings + updatedWatch} 只计划股息（持仓 ${updatedHoldings} · 观察 ${updatedWatch}）`);
+        } else {
+          showToast('各接口暂未返回新分红数据', 'info');
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+        if (spin) spin.classList.remove('animate-spin');
+      }
     }
 
     async function refreshPlanQuotes() {
@@ -4176,7 +4333,7 @@
       }
     }
 
-    function renderPlans() {
+    function renderPlans(sum) {
       const plans = loadTargetPlans();
       const metrics = plans.map(resolvePlanMetrics);
       const hitCount = metrics.filter((m) => m.status === 'hit').length;
@@ -4186,6 +4343,112 @@
       const totalCurrentPlanCny = metrics.reduce((s, m) => s + (m.hasTarget ? Math.min(m.currentShares, m.targetShares) * m.currentPrice * m.fx : 0), 0);
       const totalTargetPlanCny = totalCurrentPlanCny + totalGapCny;
       const overallPlanPct = totalTargetPlanCny > 0 ? Math.min(100, (totalCurrentPlanCny / totalTargetPlanCny) * 100) : 0;
+
+      // 生成基于真实持仓、盈余与买卖点的建仓达成建议
+      const monthlyInvestCfg = Math.max(0, Number(state.monthlyInvest) || 0);
+      const monthlyDivAvg = sum && isFinite(sum.totalAnnualDiv) ? Math.max(0, sum.totalAnnualDiv / 12) : 0;
+      const monthlyBudget = monthlyInvestCfg > 0 ? (monthlyInvestCfg + monthlyDivAvg) : (sum && sum.annualSurplus > 0 ? (sum.annualSurplus / 12) : monthlyDivAvg);
+      const budgetSource = monthlyInvestCfg > 0
+        ? `月定投 ${fmt(monthlyInvestCfg)} + 月均股息再投 ${fmt(monthlyDivAvg)}`
+        : (sum && sum.annualSurplus > 0 ? `预估月均盈余 ${fmt(monthlyBudget)}` : `月均股息再投 ${fmt(monthlyDivAvg)}`);
+      const monthsToFinish = (totalGapCny > 0 && monthlyBudget > 0) ? Math.ceil(totalGapCny / monthlyBudget) : 0;
+
+      const planTips = [];
+      if (metrics.length > 0 && totalGapCny <= 0) {
+        planTips.push({
+          tone: 'indigo',
+          icon: '🎉',
+          title: '全部计划持股已达标',
+          desc: '所有设定目标股数均已满仓。可以考虑小幅上调高股息核心标的的目标股数，或利用每期分红继续布局新的低估高息资产。'
+        });
+      } else {
+        const hitUnreached = metrics.filter((m) => m.status === 'hit' && !m.isReached).sort((a, b) => b.currentYieldPct - a.currentYieldPct);
+        if (hitUnreached.length > 0) {
+          const top = hitUnreached[0];
+          const names = hitUnreached.slice(0, 3).map((x) => `${escapeHtml(x.plan.name)}（${x.currentYieldPct.toFixed(2)}%）`).join('、');
+          planTips.push({
+            tone: 'amber',
+            icon: '🔥',
+            title: `优先补仓已到买点标的（${hitUnreached.length} 只）`,
+            desc: `${names} 已达到目标买点股息率。按现价估算，补齐 ${escapeHtml(top.plan.name)} 约需 ${fmt(top.estBuyCostCny)}，建议按设定的分批比例优先执行。`
+          });
+        }
+        const sellTriggered = metrics.filter((m) => m.status === 'sell_hit');
+        if (sellTriggered.length > 0) {
+          const names = sellTriggered.slice(0, 3).map((x) => `${escapeHtml(x.plan.name)}（${x.topTriggeredSell ? x.topTriggeredSell.unitLabel : '卖点'}）`).join('、');
+          planTips.push({
+            tone: 'rose',
+            icon: '⚡',
+            title: `可借止盈资金加速补齐低估计划`,
+            desc: `${names} 已触发卖出规则。若按策略分批兑现，回笼资金可优先转投股息率更高、尚未满仓的标的，缩短总建仓周期。`
+          });
+        }
+        const unreachedByGap = metrics.filter((m) => !m.isReached && m.estBuyCostCny > 0).sort((a, b) => b.estBuyCostCny - a.estBuyCostCny);
+        if (unreachedByGap.length > 0) {
+          const big = unreachedByGap[0];
+          const sharePct = totalGapCny > 0 ? Math.round((big.estBuyCostCny / totalGapCny) * 100) : 0;
+          if (sharePct >= 35 && unreachedByGap.length >= 2) {
+            planTips.push({
+              tone: 'blue',
+              icon: '🧩',
+              title: `资金缺口较集中在「${escapeHtml(big.plan.name)}」`,
+              desc: `仅它一只就占总补仓资金的 ${sharePct}%（约 ${fmt(big.estBuyCostCny)}）。建议拆分为 2–3 档买入策略，避免单次重仓压低安全边际。`
+            });
+          }
+        }
+        const incompleteData = metrics.filter((m) => m.currentPrice <= 0 || m.annualDivPS <= 0);
+        if (incompleteData.length > 0) {
+          planTips.push({
+            tone: 'slate',
+            icon: '🔄',
+            title: `有 ${incompleteData.length} 只标的缺少现价或股息`,
+            desc: `例如 ${escapeHtml(incompleteData.slice(0, 2).map((x) => x.plan.name).join('、'))}。点击右上角「刷新现价」和「刷股息」即可补齐，确保达成周期与买点价准确。`
+          });
+        }
+        if (totalGapCny > 0 && monthlyBudget > 0 && monthsToFinish > 36) {
+          planTips.push({
+            tone: 'blue',
+            icon: '⏳',
+            title: '达成周期较长，建议分阶段推进',
+            desc: `按当前投入节奏约需 ${(monthsToFinish / 12).toFixed(1)} 年完成全部计划。可先锁定 1–2 只核心底仓股为第一阶段目标，或适度提高月定投金额。`
+          });
+        }
+      }
+      const adviceBoxHtml = metrics.length > 0 ? `
+        <section class="bento-card rounded-3xl p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm sm:text-base font-extrabold flex items-center gap-1.5">🧭 计划达成建议</h3>
+            ${totalGapCny > 0 && monthlyBudget > 0
+              ? `<span class="text-[11px] font-semibold text-blue-300 bg-blue-500/15 border border-blue-400/25 px-2.5 py-0.5 rounded-full tabular">预计约 ${monthsToFinish >= 12 ? `${(monthsToFinish / 12).toFixed(1)} 年` : `${monthsToFinish} 个月`}达成</span>`
+              : ''}
+          </div>
+          ${totalGapCny > 0 ? `
+            <p class="text-[11px] text-slate-400 mb-3 tabular">
+              ${monthlyBudget > 0
+                ? `测算口径：${budgetSource} ≈ 每月 ${fmt(monthlyBudget)}，用于补齐剩余 ${fmt(totalGapCny)} 缺口。`
+                : `暂未设置月定投金额且当前无股息/盈余测算值，可在「总览」设置月定投以自动估算达成时间。`}
+            </p>
+          ` : ''}
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${planTips.slice(0, 4).map((tip) => {
+              const toneMap = {
+                amber: 'bg-amber-500/[0.08] border-amber-400/25 text-amber-200',
+                rose: 'bg-rose-500/[0.08] border-rose-400/25 text-rose-200',
+                blue: 'bg-blue-500/[0.08] border-blue-400/25 text-blue-200',
+                indigo: 'bg-indigo-500/[0.08] border-indigo-400/25 text-indigo-200',
+                slate: 'bg-white/[0.04] border-white/10 text-slate-200'
+              };
+              const cls = toneMap[tip.tone] || toneMap.slate;
+              return `
+                <div class="rounded-2xl border px-3.5 py-2.5 ${cls}">
+                  <p class="text-xs font-bold flex items-center gap-1.5"><span>${tip.icon}</span><span>${tip.title}</span></p>
+                  <p class="text-[11px] text-slate-300 mt-1 leading-relaxed">${tip.desc}</p>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      ` : '';
 
       const q = planSearchQuery.trim().toLowerCase();
       const statusRank = { sell_hit: 0, hit: 1, near: 2, waiting: 3 };
@@ -4241,6 +4504,7 @@
           </div>
         </section>
         ` : ''}
+        ${adviceBoxHtml}
 
         <section class="bento-card rounded-3xl p-4 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -4250,6 +4514,7 @@
             </div>
             <div class="flex items-center gap-1.5 flex-wrap">
               <button id="btn-refresh-plan-quotes" class="px-2.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-blue-500/20 text-xs font-semibold text-blue-200 transition flex items-center gap-1"><span id="plan-quote-spin">🔄</span><span>刷新现价</span></button>
+              <button id="btn-refresh-plan-divs" class="px-2.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-200 transition flex items-center gap-1"><span id="plan-div-spin">💰</span><span>刷股息</span></button>
               <button id="btn-import-holdings-plan" class="px-2.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-white/[0.12] text-xs font-semibold text-slate-200 transition">导入持仓</button>
               <button id="btn-add-plan" class="px-3 py-1.5 rounded-xl btn-gold-primary text-slate-950 text-xs font-extrabold transition">+ 新增计划</button>
             </div>
@@ -4375,6 +4640,35 @@
                           </div>
                         </div>
 
+                        ${(() => {
+                          const bPrices = m.buyTiers.map((t) => t.buyPrice).filter((v) => v > 0);
+                          const sPrices = m.sellTiers.map((t) => t.sellPrice).filter((v) => v > 0);
+                          const pts = [...bPrices, ...sPrices, ...(m.currentPrice > 0 ? [m.currentPrice] : [])];
+                          if (pts.length < 2 || m.currentPrice <= 0) return '';
+                          const rawMin = Math.min(...pts);
+                          const rawMax = Math.max(...pts);
+                          const span = Math.max(rawMax - rawMin, rawMin * 0.08, 0.01);
+                          const lo = rawMin - span * 0.1;
+                          const hi = rawMax + span * 0.1;
+                          const toPct = (v) => Math.max(2, Math.min(98, ((v - lo) / (hi - lo)) * 100));
+                          const curPct = toPct(m.currentPrice);
+                          const minBuy = bPrices.length ? Math.min(...bPrices) : 0;
+                          const maxSell = sPrices.length ? Math.max(...sPrices) : 0;
+                          return `
+                            <div class="rounded-2xl bg-black/20 border border-white/[0.06] px-3 py-2.5">
+                              <div class="flex items-center justify-between text-[10px] mb-2">
+                                <span class="text-amber-300 font-semibold">${minBuy > 0 ? `买点 ${minBuy.toFixed(2)}` : '买入区'}</span>
+                                <span class="text-slate-200 font-bold tabular">现价 ${m.currentPrice.toFixed(2)}（${m.currentYieldPct.toFixed(2)}%）</span>
+                                <span class="text-rose-300 font-semibold">${maxSell > 0 ? `卖点 ${maxSell.toFixed(2)}` : '卖出区'}</span>
+                              </div>
+                              <div class="relative h-2 rounded-full bg-gradient-to-r from-amber-500/70 via-blue-500/45 to-rose-500/75">
+                                ${bPrices.map((bp) => `<span class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1.5 h-3.5 rounded-full bg-amber-300/90" style="left:${toPct(bp).toFixed(1)}%"></span>`).join('')}
+                                ${sPrices.map((sp) => `<span class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1.5 h-3.5 rounded-full bg-rose-300/90" style="left:${toPct(sp).toFixed(1)}%"></span>`).join('')}
+                                <span class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-white border-2 border-slate-900 shadow-lg" style="left:${curPct.toFixed(1)}%" title="当前价 ${m.currentPrice.toFixed(3)}"></span>
+                              </div>
+                            </div>
+                          `;
+                        })()}
                         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
                           ${m.buyTiers.map((t) => `
                             <div class="rounded-xl ${t.triggered ? 'bg-amber-500/20 border-amber-400/45' : 'bg-amber-500/[0.08] border-amber-400/20'} border px-2.5 py-1.5">
@@ -4427,7 +4721,7 @@
       if (state.tab === 'overview') main.innerHTML = renderOverview(sum);
       else if (state.tab === 'holdings') main.innerHTML = renderHoldings();
       else if (state.tab === 'liabilities') main.innerHTML = renderLiabilities(sum);
-      else if (state.tab === 'plans') main.innerHTML = renderPlans();
+      else if (state.tab === 'plans') main.innerHTML = renderPlans(sum);
       else main.innerHTML = renderDividends(sum);
 
       bindEvents();
@@ -4466,6 +4760,8 @@
 
       const refPlanQuoteBtn = document.getElementById('btn-refresh-plan-quotes');
       if (refPlanQuoteBtn) refPlanQuoteBtn.onclick = refreshPlanQuotes;
+      const refPlanDivBtn = document.getElementById('btn-refresh-plan-divs');
+      if (refPlanDivBtn) refPlanDivBtn.onclick = refreshPlanDividends;
       const addPlanBtn = document.getElementById('btn-add-plan');
       if (addPlanBtn) addPlanBtn.onclick = () => openPlanModal(null);
       const impPlanBtn = document.getElementById('btn-import-holdings-plan');
