@@ -2067,6 +2067,9 @@ a { color: inherit; text-decoration: inherit; }
       });
 
       const shortRows = rows.filter((r) => r.target > 0 && r.gap > 0).sort((a, b) => b.gap - a.gap);
+      const overallPct = totalTarget > 0
+        ? Math.min(100, (totalCurrent / totalTarget) * 100)
+        : (hasAnyTarget ? 100 : 0);
       return {
         year,
         rows,
@@ -2074,6 +2077,7 @@ a { color: inherit; text-decoration: inherit; }
         totalTarget,
         totalCurrent,
         totalGap,
+        overallPct,
         hasAnyTarget,
         allFunded: hasAnyTarget && totalGap === 0
       };
