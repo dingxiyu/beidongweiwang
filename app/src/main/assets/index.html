@@ -673,12 +673,53 @@ a { color: inherit; text-decoration: inherit; }
       --chart-income: rgba(37, 99, 235, 0.82);
       --scheme: light;
     }
+    html[data-theme="sakura"] {
+      --bg-app: #fff6f9;
+      --bg-grad-end: #fce8f0;
+      --bg-header: rgba(255, 250, 252, 0.90);
+      --bg-modal: #fffbfd;
+      --bg-input: #fceef3;
+      --bg-card-top: rgba(255, 252, 253, 0.97);
+      --bg-card-bot: rgba(253, 241, 246, 0.95);
+      --glow-1: rgba(244, 114, 182, 0.16);
+      --glow-2: rgba(251, 207, 232, 0.28);
+      --glow-3: rgba(236, 72, 153, 0.10);
+      --border: rgba(157, 23, 77, 0.10);
+      --card-shadow: 0 12px 30px -20px rgba(157, 23, 77, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+      --text-main: #351926;
+      --text-muted: #7c4d63;
+      --accent-a: #be185d;
+      --accent-b: #ec4899;
+      --btn-primary: #db2777;
+      --chart-income: rgba(219, 39, 119, 0.82);
+      --scheme: light;
+    }
+    html[data-theme="lavender"] {
+      --bg-app: #f7f5ff;
+      --bg-grad-end: #ece7ff;
+      --bg-header: rgba(252, 250, 255, 0.90);
+      --bg-modal: #fdfcff;
+      --bg-input: #f0ecfd;
+      --bg-card-top: rgba(253, 252, 255, 0.97);
+      --bg-card-bot: rgba(243, 239, 255, 0.95);
+      --glow-1: rgba(139, 92, 246, 0.15);
+      --glow-2: rgba(196, 181, 253, 0.24);
+      --glow-3: rgba(99, 102, 241, 0.10);
+      --border: rgba(76, 29, 149, 0.10);
+      --card-shadow: 0 12px 30px -20px rgba(76, 29, 149, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+      --text-main: #231942;
+      --text-muted: #615487;
+      --accent-a: #6d28d9;
+      --accent-b: #8b5cf6;
+      --btn-primary: #7c3aed;
+      --chart-income: rgba(124, 58, 237, 0.82);
+      --scheme: light;
+    }
     * { box-sizing: border-box; }
     html {
       background-color: var(--bg-app);
       transition: background-color 0.28s ease;
     }
-    html { background-color: var(--bg-app); }
     body::before {
       content: '';
       position: fixed;
@@ -768,6 +809,18 @@ a { color: inherit; text-decoration: inherit; }
       --hero-shadow: 0 20px 46px -22px rgba(37, 99, 235, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96);
       --hero-orb: rgba(59, 130, 246, 0.14);
     }
+    html[data-theme="sakura"] {
+      --hero-bg: linear-gradient(135deg, #fffafd 0%, #ffe4ee 56%, #fbcfe8 100%);
+      --hero-border: rgba(219, 39, 119, 0.20);
+      --hero-shadow: 0 20px 46px -22px rgba(190, 24, 93, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      --hero-orb: rgba(244, 114, 182, 0.22);
+    }
+    html[data-theme="lavender"] {
+      --hero-bg: linear-gradient(135deg, #ffffff 0%, #f0ecff 56%, #e2d9ff 100%);
+      --hero-border: rgba(124, 58, 237, 0.20);
+      --hero-shadow: 0 20px 46px -22px rgba(109, 40, 217, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+      --hero-orb: rgba(167, 139, 250, 0.22);
+    }
     .hero-card {
       position: relative;
       overflow: hidden;
@@ -811,21 +864,89 @@ a { color: inherit; text-decoration: inherit; }
     html[data-theme="cream"] .hero-card,
     html[data-theme="cream"] .hero-card .text-white,
     html[data-theme="cream"] .hero-card .text-slate-50,
-    html[data-theme="cream"] .hero-card .text-slate-100 { color: #2c1e12 !important; }
+    html[data-theme="sakura"] .hero-card .text-slate-50,
+    html[data-theme="lavender"] .hero-card .text-slate-50,
+    html[data-theme="cream"] .hero-card .text-slate-100,
+    html[data-theme="sakura"] .hero-card .text-slate-100,
+    html[data-theme="lavender"] .hero-card .text-slate-100 { color: #2c1e12 !important; }
     html[data-theme="cream"] .hero-card .text-slate-200,
-    html[data-theme="cream"] .hero-card .text-slate-300 { color: #5c432e !important; }
-    html[data-theme="cream"] .hero-card .text-slate-400 { color: #7a6049 !important; }
+    html[data-theme="sakura"] .hero-card .text-slate-200,
+    html[data-theme="lavender"] .hero-card .text-slate-200,
+    html[data-theme="cream"] .hero-card .text-slate-300,
+    html[data-theme="sakura"] .hero-card .text-slate-300,
+    html[data-theme="lavender"] .hero-card .text-slate-300 { color: #5c432e !important; }
+    html[data-theme="cream"] .hero-card .text-slate-400,
+    html[data-theme="sakura"] .hero-card .text-slate-400,
+    html[data-theme="lavender"] .hero-card .text-slate-400 { color: #7a6049 !important; }
     html[data-theme="cream"] .hero-card .text-blue-200,
-    html[data-theme="cream"] .hero-card .text-blue-300 { color: #1d4ed8 !important; }
+    html[data-theme="sakura"] .hero-card .text-blue-200,
+    html[data-theme="lavender"] .hero-card .text-blue-200,
+    html[data-theme="cream"] .hero-card .text-blue-300,
+    html[data-theme="sakura"] .hero-card .text-blue-300,
+    html[data-theme="lavender"] .hero-card .text-blue-300 { color: #1d4ed8 !important; }
     html[data-theme="cream"] .hero-card .text-amber-200,
-    html[data-theme="cream"] .hero-card .text-amber-300 { color: #9a4a06 !important; }
+    html[data-theme="sakura"] .hero-card .text-amber-200,
+    html[data-theme="lavender"] .hero-card .text-amber-200,
+    html[data-theme="cream"] .hero-card .text-amber-300,
+    html[data-theme="sakura"] .hero-card .text-amber-300,
+    html[data-theme="lavender"] .hero-card .text-amber-300 { color: #9a4a06 !important; }
     html[data-theme="cream"] .hero-card .text-rose-200,
-    html[data-theme="cream"] .hero-card .text-rose-300 { color: #be123c !important; }
+    html[data-theme="sakura"] .hero-card .text-rose-200,
+    html[data-theme="lavender"] .hero-card .text-rose-200,
+    html[data-theme="cream"] .hero-card .text-rose-300,
+    html[data-theme="sakura"] .hero-card .text-rose-300,
+    html[data-theme="lavender"] .hero-card .text-rose-300 { color: #be123c !important; }
     html[data-theme="cream"] .hero-card .bg-white\/\[0\.06\],
+    html[data-theme="sakura"] .hero-card .bg-white\/\[0\.06\],
+    html[data-theme="lavender"] .hero-card .bg-white\/\[0\.06\],
     html[data-theme="cream"] .hero-card .bg-white\/\[0\.05\],
-    html[data-theme="cream"] .hero-card .bg-white\/\[0\.04\] {
+    html[data-theme="sakura"] .hero-card .bg-white\/\[0\.05\],
+    html[data-theme="lavender"] .hero-card .bg-white\/\[0\.05\],
+    html[data-theme="cream"] .hero-card .bg-white\/\[0\.04\],
+    html[data-theme="sakura"] .hero-card .bg-white\/\[0\.04\],
+    html[data-theme="lavender"] .hero-card .bg-white\/\[0\.04\] {
       background-color: rgba(255, 252, 245, 0.72) !important;
       border-color: rgba(146, 98, 42, 0.14) !important;
+    }
+    html[data-theme="sakura"] .hero-card .gold-text { background: linear-gradient(90deg, #9d174d 0%, #db2777 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    html[data-theme="sakura"] .hero-card,
+    html[data-theme="sakura"] .hero-card .text-white,
+    html[data-theme="sakura"] .hero-card .text-slate-50,
+    html[data-theme="sakura"] .hero-card .text-slate-100 { color: #351926 !important; }
+    html[data-theme="sakura"] .hero-card .text-slate-200,
+    html[data-theme="sakura"] .hero-card .text-slate-300 { color: #63344a !important; }
+    html[data-theme="sakura"] .hero-card .text-slate-400 { color: #8c5970 !important; }
+    html[data-theme="sakura"] .hero-card .text-blue-200,
+    html[data-theme="sakura"] .hero-card .text-blue-300 { color: #be185d !important; }
+    html[data-theme="sakura"] .hero-card .text-amber-200,
+    html[data-theme="sakura"] .hero-card .text-amber-300 { color: #9d174d !important; }
+    html[data-theme="sakura"] .hero-card .text-rose-200,
+    html[data-theme="sakura"] .hero-card .text-rose-300 { color: #be123c !important; }
+    html[data-theme="sakura"] .hero-card .bg-white\/\[0\.06\],
+    html[data-theme="sakura"] .hero-card .bg-white\/\[0\.05\],
+    html[data-theme="sakura"] .hero-card .bg-white\/\[0\.04\] {
+      background: rgba(255, 255, 255, 0.72) !important;
+      border-color: rgba(157, 23, 77, 0.14) !important;
+    }
+    html[data-theme="lavender"] .hero-card .gold-text { background: linear-gradient(90deg, #5b21b6 0%, #7c3aed 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    html[data-theme="lavender"] .hero-card,
+    html[data-theme="lavender"] .hero-card .text-white,
+    html[data-theme="lavender"] .hero-card .text-slate-50,
+    html[data-theme="lavender"] .hero-card .text-slate-100 { color: #231942 !important; }
+    html[data-theme="lavender"] .hero-card .text-slate-200,
+    html[data-theme="lavender"] .hero-card .text-slate-300 { color: #4a3d75 !important; }
+    html[data-theme="lavender"] .hero-card .text-slate-400 { color: #6f6196 !important; }
+    html[data-theme="lavender"] .hero-card .text-blue-200,
+    html[data-theme="lavender"] .hero-card .text-blue-300 { color: #6d28d9 !important; }
+    html[data-theme="lavender"] .hero-card .text-amber-200,
+    html[data-theme="lavender"] .hero-card .text-amber-300 { color: #5b21b6 !important; }
+    html[data-theme="lavender"] .hero-card .text-rose-200,
+    html[data-theme="lavender"] .hero-card .text-rose-300 { color: #be123c !important; }
+    html[data-theme="lavender"] .hero-card .bg-white\/\[0\.06\],
+    html[data-theme="lavender"] .hero-card .bg-white\/\[0\.05\],
+    html[data-theme="lavender"] .hero-card .bg-white\/\[0\.04\] {
+      background: rgba(255, 255, 255, 0.74) !important;
+      border-color: rgba(76, 29, 149, 0.14) !important;
     }
     .hero-card .text-slate-200, .hero-card .text-slate-300 { color: rgba(241, 245, 249, 0.88) !important; }
     .hero-card .text-blue-200 { color: #bfdbfe !important; }
@@ -844,7 +965,9 @@ a { color: inherit; text-decoration: inherit; }
       border-color: rgba(255, 255, 255, 0.14);
     }
     html[data-theme="porcelain"] .glass-card:hover,
-    html[data-theme="cream"] .glass-card:hover {
+    html[data-theme="cream"] .glass-card:hover,
+    html[data-theme="sakura"] .glass-card:hover,
+    html[data-theme="lavender"] .glass-card:hover {
       border-color: rgba(15, 23, 42, 0.14);
     }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -866,61 +989,111 @@ a { color: inherit; text-decoration: inherit; }
     }
     html[data-theme="porcelain"] .text-slate-50,
     html[data-theme="cream"] .text-slate-50,
+    html[data-theme="sakura"] .text-slate-50,
+    html[data-theme="lavender"] .text-slate-50,
     html[data-theme="porcelain"] .text-slate-100,
     html[data-theme="cream"] .text-slate-100,
+    html[data-theme="sakura"] .text-slate-100,
+    html[data-theme="lavender"] .text-slate-100,
     html[data-theme="porcelain"] .text-slate-200,
-    html[data-theme="cream"] .text-slate-200 { color: #0f172a !important; }
+    html[data-theme="cream"] .text-slate-200,
+    html[data-theme="sakura"] .text-slate-200,
+    html[data-theme="lavender"] .text-slate-200 { color: #0f172a !important; }
     html[data-theme="porcelain"] .text-slate-300,
-    html[data-theme="cream"] .text-slate-300 { color: #334155 !important; }
+    html[data-theme="cream"] .text-slate-300,
+    html[data-theme="sakura"] .text-slate-300,
+    html[data-theme="lavender"] .text-slate-300 { color: #334155 !important; }
     html[data-theme="porcelain"] .text-slate-400,
-    html[data-theme="cream"] .text-slate-400 { color: #64748b !important; }
+    html[data-theme="cream"] .text-slate-400,
+    html[data-theme="sakura"] .text-slate-400,
+    html[data-theme="lavender"] .text-slate-400 { color: #64748b !important; }
     html[data-theme="porcelain"] .text-blue-200,
     html[data-theme="cream"] .text-blue-200,
+    html[data-theme="sakura"] .text-blue-200,
+    html[data-theme="lavender"] .text-blue-200,
     html[data-theme="porcelain"] .text-blue-300,
-    html[data-theme="cream"] .text-blue-300 { color: #1d4ed8 !important; }
+    html[data-theme="cream"] .text-blue-300,
+    html[data-theme="sakura"] .text-blue-300,
+    html[data-theme="lavender"] .text-blue-300 { color: #1d4ed8 !important; }
     html[data-theme="porcelain"] .text-amber-200,
     html[data-theme="cream"] .text-amber-200,
+    html[data-theme="sakura"] .text-amber-200,
+    html[data-theme="lavender"] .text-amber-200,
     html[data-theme="porcelain"] .text-amber-200\/80,
     html[data-theme="cream"] .text-amber-200\/80,
+    html[data-theme="sakura"] .text-amber-200\/80,
+    html[data-theme="lavender"] .text-amber-200\/80,
     html[data-theme="porcelain"] .text-amber-300,
-    html[data-theme="cream"] .text-amber-300 { color: #b45309 !important; }
+    html[data-theme="cream"] .text-amber-300,
+    html[data-theme="sakura"] .text-amber-300,
+    html[data-theme="lavender"] .text-amber-300 { color: #b45309 !important; }
     html[data-theme="porcelain"] .text-rose-200,
     html[data-theme="cream"] .text-rose-200,
+    html[data-theme="sakura"] .text-rose-200,
+    html[data-theme="lavender"] .text-rose-200,
     html[data-theme="porcelain"] .text-rose-300,
-    html[data-theme="cream"] .text-rose-300 { color: #be123c !important; }
+    html[data-theme="cream"] .text-rose-300,
+    html[data-theme="sakura"] .text-rose-300,
+    html[data-theme="lavender"] .text-rose-300 { color: #be123c !important; }
     html[data-theme="porcelain"] .bg-\[\#161e2e\],
     html[data-theme="cream"] .bg-\[\#161e2e\],
+    html[data-theme="sakura"] .bg-\[\#161e2e\],
+    html[data-theme="lavender"] .bg-\[\#161e2e\],
     html[data-theme="porcelain"] .bg-\[\#101624\],
-    html[data-theme="cream"] .bg-\[\#101624\] {
+    html[data-theme="cream"] .bg-\[\#101624\],
+    html[data-theme="sakura"] .bg-\[\#101624\],
+    html[data-theme="lavender"] .bg-\[\#101624\] {
       background-color: #f1f5f9 !important;
       color: #0f172a !important;
     }
     html[data-theme="porcelain"] .border-white\/10,
     html[data-theme="cream"] .border-white\/10,
+    html[data-theme="sakura"] .border-white\/10,
+    html[data-theme="lavender"] .border-white\/10,
     html[data-theme="porcelain"] .border-white\/\[0\.08\],
     html[data-theme="cream"] .border-white\/\[0\.08\],
+    html[data-theme="sakura"] .border-white\/\[0\.08\],
+    html[data-theme="lavender"] .border-white\/\[0\.08\],
     html[data-theme="porcelain"] .border-white\/\[0\.06\],
     html[data-theme="cream"] .border-white\/\[0\.06\],
+    html[data-theme="sakura"] .border-white\/\[0\.06\],
+    html[data-theme="lavender"] .border-white\/\[0\.06\],
     html[data-theme="porcelain"] .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]),
-    html[data-theme="cream"] .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]) {
+    html[data-theme="cream"] .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]),
+    html[data-theme="sakura"] .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]),
+    html[data-theme="lavender"] .divide-white\/\[0\.06\] > :not([hidden]) ~ :not([hidden]) {
       border-color: rgba(15, 23, 42, 0.09) !important;
     }
     html[data-theme="porcelain"] .bg-white\/\[0\.04\],
     html[data-theme="cream"] .bg-white\/\[0\.04\],
+    html[data-theme="sakura"] .bg-white\/\[0\.04\],
+    html[data-theme="lavender"] .bg-white\/\[0\.04\],
     html[data-theme="porcelain"] .bg-white\/\[0\.05\],
     html[data-theme="cream"] .bg-white\/\[0\.05\],
+    html[data-theme="sakura"] .bg-white\/\[0\.05\],
+    html[data-theme="lavender"] .bg-white\/\[0\.05\],
     html[data-theme="porcelain"] .bg-white\/\[0\.06\],
     html[data-theme="cream"] .bg-white\/\[0\.06\],
+    html[data-theme="sakura"] .bg-white\/\[0\.06\],
+    html[data-theme="lavender"] .bg-white\/\[0\.06\],
     html[data-theme="porcelain"] .bg-white\/\[0\.08\],
-    html[data-theme="cream"] .bg-white\/\[0\.08\] {
+    html[data-theme="cream"] .bg-white\/\[0\.08\],
+    html[data-theme="sakura"] .bg-white\/\[0\.08\],
+    html[data-theme="lavender"] .bg-white\/\[0\.08\] {
       background-color: rgba(15, 23, 42, 0.05) !important;
     }
     html[data-theme="porcelain"] input,
     html[data-theme="cream"] input,
+    html[data-theme="sakura"] input,
+    html[data-theme="lavender"] input,
     html[data-theme="porcelain"] select,
     html[data-theme="cream"] select,
+    html[data-theme="sakura"] select,
+    html[data-theme="lavender"] select,
     html[data-theme="porcelain"] textarea,
-    html[data-theme="cream"] textarea {
+    html[data-theme="cream"] textarea,
+    html[data-theme="sakura"] textarea,
+    html[data-theme="lavender"] textarea {
       color-scheme: light;
     }
     html[data-theme="nebula"] .bg-\[\#161e2e\] { background-color: #1e173a !important; }
@@ -977,6 +1150,16 @@ a { color: inherit; text-decoration: inherit; }
       --input-border: rgba(120, 82, 42, 0.15);
       --input-text: #2c1e12;
     }
+    html[data-theme="sakura"] {
+      --input-bg: #fceef3;
+      --input-border: rgba(157, 23, 77, 0.16);
+      --input-text: #351926;
+    }
+    html[data-theme="lavender"] {
+      --input-bg: #f1ecfe;
+      --input-border: rgba(76, 29, 149, 0.16);
+      --input-text: #231942;
+    }
 
     /* Unified theme-aware override for all inputs, selects, textareas previously hardcoded to #161e2e */
     input.bg-\[\#161e2e\],
@@ -999,7 +1182,9 @@ a { color: inherit; text-decoration: inherit; }
       outline: none;
     }
     html[data-theme="porcelain"] select option,
-    html[data-theme="cream"] select option {
+    html[data-theme="cream"] select option,
+    html[data-theme="sakura"] select option,
+    html[data-theme="lavender"] select option {
       background-color: #ffffff;
       color: #0f172a;
     }
@@ -1019,7 +1204,9 @@ a { color: inherit; text-decoration: inherit; }
       }
     }
     html[data-theme="porcelain"] .bento-card,
-    html[data-theme="cream"] .bento-card {
+    html[data-theme="cream"] .bento-card,
+    html[data-theme="sakura"] .bento-card,
+    html[data-theme="lavender"] .bento-card {
       box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.9),
         0 8px 24px -10px rgba(15, 23, 42, 0.1);
@@ -1044,7 +1231,9 @@ a { color: inherit; text-decoration: inherit; }
         0 14px 34px rgba(0, 0, 0, 0.42);
     }
     html[data-theme="porcelain"] .app-mobile-nav > div,
-    html[data-theme="cream"] .app-mobile-nav > div {
+    html[data-theme="cream"] .app-mobile-nav > div,
+    html[data-theme="sakura"] .app-mobile-nav > div,
+    html[data-theme="lavender"] .app-mobile-nav > div {
       background: var(--bg-header) !important;
       border: 1px solid rgba(15, 23, 42, 0.1) !important;
       box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
@@ -1070,11 +1259,48 @@ a { color: inherit; text-decoration: inherit; }
   
     /* Refined warm typography for cream (oat) light theme */
     html[data-theme="cream"] .text-slate-50,
+    html[data-theme="sakura"] .text-slate-50,
+    html[data-theme="lavender"] .text-slate-50,
     html[data-theme="cream"] .text-slate-100,
-    html[data-theme="cream"] .text-slate-200 { color: #2c1e12 !important; }
-    html[data-theme="cream"] .text-slate-300 { color: #523d2b !important; }
-    html[data-theme="cream"] .text-slate-400 { color: #78604c !important; }
-    html[data-theme="cream"] .glass-card:hover { border-color: rgba(120, 82, 42, 0.18) !important; }
+    html[data-theme="sakura"] .text-slate-100,
+    html[data-theme="lavender"] .text-slate-100,
+    html[data-theme="cream"] .text-slate-200,
+    html[data-theme="sakura"] .text-slate-200,
+    html[data-theme="lavender"] .text-slate-200 { color: #2c1e12 !important; }
+    html[data-theme="cream"] .text-slate-300,
+    html[data-theme="sakura"] .text-slate-300,
+    html[data-theme="lavender"] .text-slate-300 { color: #523d2b !important; }
+    html[data-theme="cream"] .text-slate-400,
+    html[data-theme="sakura"] .text-slate-400,
+    html[data-theme="lavender"] .text-slate-400 { color: #78604c !important; }
+    html[data-theme="cream"] .glass-card:hover,
+    html[data-theme="sakura"] .glass-card:hover,
+    html[data-theme="lavender"] .glass-card:hover { border-color: rgba(120, 82, 42, 0.18) !important; }
+
+    /* Refined rose typography for sakura light theme */
+    html[data-theme="sakura"] .text-slate-50,
+    html[data-theme="sakura"] .text-slate-100,
+    html[data-theme="sakura"] .text-slate-200 { color: #351926 !important; }
+    html[data-theme="sakura"] .text-slate-300 { color: #63344a !important; }
+    html[data-theme="sakura"] .text-slate-400 { color: #8c5970 !important; }
+    html[data-theme="sakura"] .text-blue-200,
+    html[data-theme="sakura"] .text-blue-300 { color: #be185d !important; }
+    html[data-theme="sakura"] .glass-card:hover { border-color: rgba(219, 39, 119, 0.22) !important; }
+    html[data-theme="sakura"] .bg-blue-600 { background-color: #db2777 !important; }
+    html[data-theme="sakura"] .bg-blue-600:hover { background-color: #be185d !important; }
+    html[data-theme="sakura"] .border-blue-400 { border-color: #ec4899 !important; }
+    /* Refined iris typography for lavender light theme */
+    html[data-theme="lavender"] .text-slate-50,
+    html[data-theme="lavender"] .text-slate-100,
+    html[data-theme="lavender"] .text-slate-200 { color: #231942 !important; }
+    html[data-theme="lavender"] .text-slate-300 { color: #4a3d75 !important; }
+    html[data-theme="lavender"] .text-slate-400 { color: #6f6196 !important; }
+    html[data-theme="lavender"] .text-blue-200,
+    html[data-theme="lavender"] .text-blue-300 { color: #6d28d9 !important; }
+    html[data-theme="lavender"] .glass-card:hover { border-color: rgba(124, 58, 237, 0.22) !important; }
+    html[data-theme="lavender"] .bg-blue-600 { background-color: #7c3aed !important; }
+    html[data-theme="lavender"] .bg-blue-600:hover { background-color: #6d28d9 !important; }
+    html[data-theme="lavender"] .border-blue-400 { border-color: #8b5cf6 !important; }
 </style>
 </head>
 <body class="min-h-screen">
@@ -1148,11 +1374,11 @@ a { color: inherit; text-decoration: inherit; }
         <span class="w-2 h-2 rounded-full bg-blue-500"></span>
         <span id="db-status-text">正在检测 SQLite 存储引擎…</span>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
         <button id="btn-import" class="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-blue-500/20 hover:text-blue-200 text-slate-200 font-semibold transition">导入备份</button>
         <button id="btn-export-csv" class="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-blue-500/20 hover:text-blue-200 text-slate-200 font-semibold transition">导出 CSV</button>
         <button id="btn-export" class="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-white/[0.12] text-slate-200 font-semibold transition">导出备份</button>
-        <button id="btn-footer-privacy" class="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-white/[0.12] text-slate-300 font-semibold transition">隐私政策</button>
+        <button id="btn-footer-privacy" class="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-blue-500/20 hover:text-blue-200 text-slate-300 font-semibold transition">隐私政策</button>
         <button id="btn-clear" class="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-rose-500/20 hover:text-rose-200 text-slate-300 font-semibold transition">清空数据</button>
       </div>
     </footer>
@@ -1160,7 +1386,7 @@ a { color: inherit; text-decoration: inherit; }
 
   <!-- Mobile Bottom Navigation Bar -->
   <nav aria-label="手机端底部导航" class="md:hidden fixed bottom-0 left-0 right-0 z-40 px-4 pb-3 pt-2 app-mobile-nav backdrop-blur-xl">
-    <div class="grid grid-cols-5 gap-1 bg-white/[0.05] border border-white/[0.08] p-1 rounded-2xl">
+    <div class="grid grid-cols-5 gap-1 border border-white/[0.08] p-1 rounded-2xl" style="background: var(--bg-header);">
       <button data-tab="overview" class="tab-btn-mobile py-2 rounded-xl text-[10px] font-bold flex flex-col items-center gap-0.5 transition">
         <span class="text-sm leading-none">📊</span><span>总览</span>
       </button>
@@ -1186,6 +1412,30 @@ a { color: inherit; text-decoration: inherit; }
 
   <!-- Toast -->
   <div id="toast-root" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Privacy Policy Gate -->
+  <div id="privacy-gate-overlay" role="dialog" aria-modal="true" aria-labelledby="privacy-gate-title">
+    <div class="w-full max-w-md rounded-3xl p-6 shadow-2xl border border-white/10" style="background: var(--bg-modal, #0f172a); color: var(--text-primary, #f1f5f9);">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <h2 id="privacy-gate-title" class="text-lg font-extrabold tracking-tight">隐私政策与本地数据说明</h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">被动为王 · 100% 离线单机版</p>
+        </div>
+        <button type="button" id="btn-privacy-x" aria-label="关闭隐私政策" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-white/10 hover:text-slate-100 transition shrink-0">✕</button>
+      </div>
+      <div class="space-y-2.5 text-xs leading-relaxed text-slate-300 max-h-[55vh] overflow-y-auto pr-1">
+        <p><strong class="text-slate-100">1. 本地存储：</strong>你的资产、负债、分红打卡、钱袋子分类及历史快照仅保存在当前设备的浏览器 / 应用本地数据库（SQLite / localStorage）中，不会上传到任何第三方服务器。</p>
+        <p><strong class="text-slate-100">2. 无账号与追踪：</strong>本应用无需注册登录，不含广告 SDK、统计埋点或云同步后台。</p>
+        <p><strong class="text-slate-100">3. 联网查询（仅手动触发）：</strong>仅当你主动点击「刷新股价」或「查询分红」时，应用才会向公开行情接口请求股票代码对应的行情数据，不会上传持仓数量或金额。</p>
+        <p><strong class="text-slate-100">4. 备份与删除：</strong>你可随时在页面底部「导出备份 / 导出 CSV」或「清空数据」，完全掌控自己的记录。</p>
+      </div>
+      <p id="privacy-decline-note" class="hidden mt-3 text-[11px] text-amber-300">已了解，你可以随时在页脚点击「隐私政策」重新查看。</p>
+      <div class="flex gap-2 mt-4">
+        <button type="button" id="btn-privacy-decline" class="flex-1 py-2.5 rounded-2xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 font-semibold text-xs transition">暂不同意</button>
+        <button type="button" id="btn-privacy-accept" class="flex-1 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition">同意并继续</button>
+      </div>
+    </div>
+  </div>
 
   <script>
     const STORAGE_KEY = 'shouxilao_personal_v1';
@@ -1249,12 +1499,19 @@ a { color: inherit; text-decoration: inherit; }
       { id: 'obsidian', name: '黑曜蓝金', desc: '深曜黑底 · 电光蓝与香槟金', swatch: 'linear-gradient(135deg, #080b12 0%, #1e3a5f 55%, #f59e0b 100%)', ring: '#3b82f6' },
       { id: 'nebula', name: '星云紫夜', desc: '深靛紫夜 · 极光紫与玫瑰金', swatch: 'linear-gradient(135deg, #0a0816 0%, #5b21b6 55%, #ec4899 100%)', ring: '#a78bfa' },
       { id: 'amber', name: '琥珀熔金', desc: '暖曜炭灰 · 熔金琥珀与珊瑚橘', swatch: 'linear-gradient(135deg, #100b0b 0%, #92400e 55%, #fb7185 100%)', ring: '#fb923c' },
-      { id: 'ocean', name: '冰海深蓝', desc: '海渊蓝底 · 冰川天蓝与铂金', swatch: 'linear-gradient(135deg, #061422 0%, #0284c7 55%, #bae6fd 100%)', ring: '#38bdf8' },
-      { id: 'crimson', name: '绯夜酒红', desc: '暗酒红底 · 玫瑰绯与香槟金', swatch: 'linear-gradient(135deg, #1c0c14 0%, #be123c 55%, #fde68a 100%)', ring: '#fb7185' },
-      { id: 'graphite', name: '钛灰极简', desc: '冷曜炭灰 · 银白钛金与钢蓝', swatch: 'linear-gradient(135deg, #111318 0%, #475569 55%, #e2e8f0 100%)', ring: '#94a3b8' },
-      { id: 'porcelain', name: '极简白昼', desc: '浅雾瓷白 · 清爽亮色护眼模式', swatch: 'linear-gradient(135deg, #f8fafc 0%, #dbeafe 55%, #2563eb 100%)', ring: '#2563eb' },
-      { id: 'cream', name: '暖阳燕麦', desc: '护眼米白 · 焦糖琥珀与暖棕', swatch: 'linear-gradient(135deg, #fff9ef 0%, #f5dfb0 58%, #c26a0c 100%)', ring: '#d97706' }
+      { id: 'ocean', name: '冰海深蓝', desc: '深海湛蓝 · 极地冰青与星辰蓝', swatch: 'linear-gradient(135deg, #061221 0%, #0c4a6e 55%, #38bdf8 100%)', ring: '#38bdf8' },
+      { id: 'crimson', name: '绯夜酒红', desc: '暗绯天鹅绒 · 勃艮第红与香槟玫瑰', swatch: 'linear-gradient(135deg, #15080f 0%, #881337 55%, #fb7185 100%)', ring: '#fb7185' },
+      { id: 'graphite', name: '钛灰极简', desc: '冷钛金属灰 · 克制商务质感', swatch: 'linear-gradient(135deg, #0e1015 0%, #334155 55%, #94a3b8 100%)', ring: '#94a3b8' },
+      { id: 'porcelain', name: '极简白昼', desc: '冰瓷浅白 · 清爽亮色护眼模式', swatch: 'linear-gradient(135deg, #ffffff 0%, #eaf2ff 55%, #dbeafe 100%)', ring: '#2563eb' },
+      { id: 'cream', name: '暖阳燕麦', desc: '奶油香槟 · 柔和暖调日间阅读', swatch: 'linear-gradient(135deg, #fff9ef 0%, #fbeccb 55%, #f5dfb0 100%)', ring: '#d97706' },
+      { id: 'sakura', name: '樱粉柔光', desc: '温柔樱花粉 · 柔润浅粉护眼主题', swatch: 'linear-gradient(135deg, #fffafd 0%, #ffe4ee 55%, #fbcfe8 100%)', ring: '#ec4899' },
+      { id: 'lavender', name: '薰衣草雾', desc: '雾面薰衣草 · 清雅淡紫舒缓阅读', swatch: 'linear-gradient(135deg, #ffffff 0%, #f0ecff 55%, #e2d9ff 100%)', ring: '#8b5cf6' }
     ];
+
+    function isLightTheme(themeId) {
+      const id = themeId || getCurrentTheme();
+      return id === 'porcelain' || id === 'cream' || id === 'sakura' || id === 'lavender';
+    }
 
     function getCurrentTheme() {
       try {
@@ -1267,15 +1524,26 @@ a { color: inherit; text-decoration: inherit; }
     function applyTheme(themeId, rerender = false) {
       const id = THEMES.some((t) => t.id === themeId) ? themeId : 'obsidian';
       document.documentElement.setAttribute('data-theme', id);
-      const tcMap = { obsidian: '#081020', nebula: '#180c33', amber: '#24130d', ocean: '#061422', crimson: '#1c0c14', graphite: '#111318', porcelain: '#f5f8fd', cream: '#faf6ef' };
-      const isLightTheme = (id === 'porcelain' || id === 'cream');
+      const tcMap = {
+        obsidian: '#081020',
+        nebula: '#180c33',
+        amber: '#24130d',
+        ocean: '#061526',
+        crimson: '#1a0912',
+        graphite: '#111419',
+        porcelain: '#edf3fc',
+        cream: '#f7efe1',
+        sakura: '#fce8f0',
+        lavender: '#ece7ff'
+      };
+      const isLightIcons = isLightTheme(id);
       const metaTc = document.querySelector('meta[name="theme-color"]');
       if (metaTc && tcMap[id]) metaTc.setAttribute('content', tcMap[id]);
       if (window.AndroidUI && typeof window.AndroidUI.setStatusBarColor === 'function' && tcMap[id]) {
-        try { window.AndroidUI.setStatusBarColor(tcMap[id], isLightTheme); } catch (e) {}
+        try { window.AndroidUI.setStatusBarColor(tcMap[id], isLightIcons); } catch (e) {}
       }
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.iosUI && tcMap[id]) {
-        try { window.webkit.messageHandlers.iosUI.postMessage({ color: tcMap[id], lightIcons: isLightTheme }); } catch (e) {}
+        try { window.webkit.messageHandlers.iosUI.postMessage({ color: tcMap[id], lightIcons: isLightIcons }); } catch (e) {}
       }
       try { localStorage.setItem(THEME_KEY, id); } catch (e) {}
       if (rerender) render();
@@ -1284,11 +1552,11 @@ a { color: inherit; text-decoration: inherit; }
     function openThemeModal() {
       const cur = getCurrentTheme();
       openModal(`
-        <div class="p-5 sm:p-6 max-h-[85vh] overflow-y-auto">
+        <div class="p-6">
           <div class="flex items-center justify-between mb-4">
             <div>
-              <h3 class="text-lg font-bold">选择界面皮肤（${THEMES.length} 套）</h3>
-              <p class="text-[11px] text-slate-400 mt-0.5">切换立即生效，并自动记住你的偏好</p>
+              <h3 class="text-lg font-bold">选择界面皮肤</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">切换立即生效，并自动记住你的偏好（10 款）</p>
             </div>
             <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">✕</button>
           </div>
@@ -1319,7 +1587,7 @@ a { color: inherit; text-decoration: inherit; }
       });
     }
 
-    // 内置常用 A股 / 港股（港币）/ 美股（美元）高股息与核心ETF自动补全库（仅补全名称、代码、市场、参考汇率与常用派息月；价格与股息请按实际券商填写）
+
     const HIGH_DIV_CATALOG = [
       // === A股高股息与红利 ===
       { name: '长江电力', code: '600900', market: 'A股', fxRate: 1, payMonths: [7], hint: '水电 · 稳健高分红', py: 'cjdl' },
@@ -1421,297 +1689,552 @@ a { color: inherit; text-decoration: inherit; }
 
     let state = createEmptyState();
 
-    // ---------- Helpers ----------
-    const PRIVACY_KEY = 'beidongweiwang_privacy';
-    const TAX_FX_KEY = 'beidongweiwang_tax_fx';
-    const MATURITY_KEY = 'beidongweiwang_deposit_maturities';
-    const MONEY_BUCKETS_KEY = 'beidongweiwang_money_buckets';
-    const MONEY_BUCKET_META_KEY = 'beidongweiwang_money_bucket_meta';
-    const LOCKED_TARGETS_KEY = 'beidongweiwang_locked_targets';
-    const SNAPSHOTS_KEY = 'beidongweiwang_monthly_snapshots';
-    function loadMonthlySnapshots() {
-      try {
-        const arr = JSON.parse(localStorage.getItem(SNAPSHOTS_KEY) || '[]');
-        return Array.isArray(arr) ? arr.filter((x) => x && typeof x.ym === 'string') : [];
-      } catch (e) { return []; }
-    }
-    function saveMonthlySnapshots(arr) {
-      try { localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify((arr || []).slice(-36))); } catch (e) {}
-    }
-    function recordCurrentMonthSnapshot(sum, silent) {
-      if (!sum || (state.holdings || []).length === 0) return false;
-      const now = new Date();
-      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      const bs = computeBucketSummary();
-      const lt = computeLockedTargetStatus();
-      const totalAssets = Math.max(0, Number(sum.totalValue || 0));
-      const totalLiab = Math.max(0, Number(sum.totalLiabilityPrincipal || 0));
-      const netWorth = Number.isFinite(Number(sum.netWorth)) ? Number(sum.netWorth) : (totalAssets - totalLiab);
-      const entry = {
-        ym,
-        totalAssets: Number(totalAssets.toFixed(2)),
-        netWorth: Number(netWorth.toFixed(2)),
-        annualDiv: Number((Number(sum.totalAnnualDiv || 0)).toFixed(2)),
-        lockedPct: lt.hasAnyTarget ? Number(lt.overallPct.toFixed(1)) : Number(bs.lockedPct.toFixed(1))
-      };
-      const list = loadMonthlySnapshots();
-      const idx = list.findIndex((x) => x.ym === ym);
-      if (idx !== -1) list[idx] = entry;
-      else list.push(entry);
-      list.sort((a, b) => a.ym.localeCompare(b.ym));
-      saveMonthlySnapshots(list);
-      if (!silent) showToast(`已记录 ${ym} 月度快照`);
-      return true;
-    }
-    function buildSnapshotTrendSvg(list) {
-      if (!list || list.length < 2) return '';
-      const w = 520, h = 130, padX = 16, padY = 18;
-      const vals = list.map((x) => x.netWorth);
-      const minV = Math.min(...vals);
-      const maxV = Math.max(...vals);
-      const span = Math.max(1, maxV - minV);
-      const stepX = list.length > 1 ? (w - padX * 2) / (list.length - 1) : 0;
-      const pts = list.map((x, i) => {
-        const px = padX + i * stepX;
-        const py = h - padY - ((x.netWorth - minV) / span) * (h - padY * 2);
-        return `${px.toFixed(1)},${py.toFixed(1)}`;
-      });
-      const areaPts = `${padX},${h - padY} ` + pts.join(' ') + ` ${(padX + (list.length - 1) * stepX).toFixed(1)},${h - padY}`;
-      return `
-        <svg viewBox="0 0 ${w} ${h}" class="w-full h-32 overflow-visible">
-          <defs>
-            <linearGradient id="snapGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.35" />
-              <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.02" />
-            </linearGradient>
-          </defs>
-          <polygon points="${areaPts}" fill="url(#snapGrad)" />
-          <polyline fill="none" stroke="#60a5fa" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(' ')}" />
-          ${list.map((x, i) => {
-            const px = padX + i * stepX;
-            const py = h - padY - ((x.netWorth - minV) / span) * (h - padY * 2);
-            return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="#fbbf24" />`;
-          }).join('')}
-        </svg>
-      `;
-    }
-    function buildSmartDepositOptionsHtml(deposits) {
-      const lt = computeLockedTargetStatus();
-      const topShort = lt.shortRows.length > 0 ? lt.shortRows[0] : null;
-      const recommendedDep = topShort
-        ? deposits.find((d) => (d.bucket || '').trim() === topShort.name)
-        : null;
-      const opts = deposits.map((d) => {
-        const isRec = recommendedDep && d.id === recommendedDep.id;
-        const bTag = (d.bucket || '').trim() ? `[${escapeHtml(d.bucket)}] ` : '';
-        return `<option value="${d.id}" ${isRec ? 'selected' : ''}>${isRec ? '⭐推荐 · ' : ''}${bTag}${escapeHtml(d.name)}（当前 ${fmt(d.price)}）</option>`;
-      }).join('');
-      const newLabel = topShort && !recommendedDep
-        ? `+ 新建「${escapeHtml(topShort.name)}池」补缺口（差 ${fmtMoney(topShort.gap)}）`
-        : '+ 新建「分红活期池」存入';
-      return opts + `<option value="__NEW__" ${topShort && !recommendedDep ? 'selected' : ''}>${newLabel}</option>`;
-    }
-    function openTradeModal(holding) {
-      if (!holding) return;
-      const unit = getUnitLabel(holding.market);
-      const oldShares = Math.max(0, Number(holding.shares) || 0);
-      const oldCost = Math.max(0, Number(holding.cost) || 0);
-      const curPrice = Math.max(0, Number(holding.price) || oldCost || 0);
-      let mode = 'buy';
-      const renderTradeBody = () => {
-        openModal(`
-          <div class="p-5 sm:p-6">
-            <div class="flex items-start justify-between gap-2 mb-3">
-              <div>
-                <h3 class="text-lg font-bold">± 加减仓计算均价</h3>
-                <p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(holding.name)} · 当前持有 <b class="text-slate-200 tabular">${oldShares}</b> ${unit}，成本均价 <b class="text-slate-200 tabular">${oldCost.toFixed(3)}</b></p>
-              </div>
-              <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">✕</button>
-            </div>
-            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-white/[0.04] border border-white/[0.08] mb-3.5">
-              <button type="button" data-trade-mode="buy" class="py-2 rounded-xl text-xs font-bold transition ${mode === 'buy' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:bg-white/[0.06]'}">买入加仓</button>
-              <button type="button" data-trade-mode="sell" class="py-2 rounded-xl text-xs font-bold transition ${mode === 'sell' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:bg-white/[0.06]'}">卖出减仓</button>
-            </div>
-            <form id="trade-form" class="space-y-3">
-              <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-400 mb-1">${mode === 'buy' ? '加仓' : '减仓'}${unit}数 *</label>
-                  <input id="tf-shares" type="number" step="any" min="0.0001" placeholder="例如 100" required class="w-full px-3 py-2 rounded-xl bg-[#161e2e] border border-white/10 text-slate-100 text-sm tabular outline-none focus:border-blue-400" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-400 mb-1">成交单价 *</label>
-                  <input id="tf-price" type="number" step="any" min="0" value="${curPrice > 0 ? curPrice : ''}" placeholder="成交价" required class="w-full px-3 py-2 rounded-xl bg-[#161e2e] border border-white/10 text-slate-100 text-sm tabular outline-none focus:border-blue-400" />
-                </div>
-              </div>
-              <div id="tf-preview" class="p-3 rounded-2xl bg-white/[0.04] border border-white/[0.08] text-xs space-y-1 tabular">
-                <div class="text-slate-400">输入数量与成交价后自动预览新均价与股数…</div>
-              </div>
-              <div class="flex gap-2 pt-1">
-                <button type="button" data-close-modal class="flex-1 py-2.5 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-300 font-semibold text-xs">取消</button>
-                <button type="submit" class="flex-1 py-2.5 rounded-2xl ${mode === 'buy' ? 'bg-blue-600 hover:bg-blue-500 text-white' : 'bg-amber-500 hover:bg-amber-400 text-slate-950'} font-bold text-xs transition">确认更新持仓</button>
-              </div>
-            </form>
-          </div>
-        `);
-        document.querySelectorAll('[data-trade-mode]').forEach((b) => {
-          b.onclick = () => { mode = b.dataset.tradeMode; renderTradeBody(); };
-        });
-        const shEl = document.getElementById('tf-shares');
-        const prEl = document.getElementById('tf-price');
-        const pvEl = document.getElementById('tf-preview');
-        const updatePv = () => {
-          const qty = Math.max(0, Number(shEl.value || 0));
-          const pr = Math.max(0, Number(prEl.value || 0));
-          if (qty <= 0) {
-            pvEl.innerHTML = `<div class="text-slate-400">输入数量与成交价后自动预览新均价与股数…</div>`;
-            return;
-          }
-          if (mode === 'buy') {
-            const newShares = oldShares + qty;
-            const newCost = newShares > 0 ? (oldShares * oldCost + qty * pr) / newShares : 0;
-            const diffTxt = newCost < oldCost ? '摊低成本' : newCost > oldCost ? '抬高成本' : '成本不变';
-            pvEl.innerHTML = `
-              <div class="flex justify-between"><span class="text-slate-400">变动后总${unit}数</span><b class="text-blue-300">${Number(newShares.toFixed(4))} ${unit}</b></div>
-              <div class="flex justify-between"><span class="text-slate-400">新成本均价（${diffTxt}）</span><b class="text-amber-300">${newCost.toFixed(3)}</b></div>
-              <div class="flex justify-between"><span class="text-slate-400">本次动用金额</span><b class="text-slate-200">${(qty * pr * (Number(holding.fxRate) || 1)).toFixed(2)} CNY</b></div>
-            `;
-          } else {
-            const newShares = Math.max(0, oldShares - qty);
-            const realize = (pr - oldCost) * Math.min(qty, oldShares) * (Number(holding.fxRate) || 1);
-            pvEl.innerHTML = newShares <= 0
-              ? `<div class="text-rose-300 font-bold">⚠️ 卖出数量 ≥ 当前持仓，确认后将从持仓列表清仓移除（本次已实现盈亏约 ${realize >= 0 ? '+' : ''}${realize.toFixed(2)} CNY）</div>`
-              : `<div class="flex justify-between"><span class="text-slate-400">变动后剩余${unit}数</span><b class="text-amber-300">${Number(newShares.toFixed(4))} ${unit}</b></div>
-                 <div class="flex justify-between"><span class="text-slate-400">成本均价（保持不变）</span><b class="text-slate-200">${oldCost.toFixed(3)}</b></div>
-                 <div class="flex justify-between"><span class="text-slate-400">预估落袋盈亏</span><b class="${realize >= 0 ? 'text-blue-300' : 'text-rose-300'}">${realize >= 0 ? '+' : ''}${realize.toFixed(2)} CNY</b></div>`;
-          }
-        };
-        shEl.oninput = updatePv;
-        prEl.oninput = updatePv;
-        document.getElementById('trade-form').addEventListener('submit', (e) => {
-          e.preventDefault();
-          const qty = Math.max(0, Number(shEl.value || 0));
-          const pr = Math.max(0, Number(prEl.value || 0));
-          if (qty <= 0) { showToast('请输入有效数量', 'warn'); return; }
-          const idx = state.holdings.findIndex((x) => x.id === holding.id);
-          if (idx === -1) return;
-          if (mode === 'buy') {
-            const newShares = Number((oldShares + qty).toFixed(4));
-            const newCost = Number(((oldShares * oldCost + qty * pr) / newShares).toFixed(4));
-            state.holdings[idx].shares = newShares;
-            state.holdings[idx].cost = newCost;
-            if (pr > 0) state.holdings[idx].price = pr;
-            saveState();
-            closeModal();
-            showToast(`加仓成功：现 ${newShares} ${unit}，均价 ${newCost.toFixed(3)}`);
-          } else {
-            const newShares = Number((oldShares - qty).toFixed(4));
-            if (newShares <= 0) {
-              state.holdings.splice(idx, 1);
-              saveState();
-              closeModal();
-              showToast(`已清仓移除「${holding.name}」`);
-            } else {
-              state.holdings[idx].shares = newShares;
-              if (pr > 0) state.holdings[idx].price = pr;
-              saveState();
-              closeModal();
-              showToast(`减仓成功：剩余 ${newShares} ${unit}`);
-            }
-          }
-          render();
-        });
-      };
-      renderTradeBody();
-    }
+    const MONEY_BUCKETS_KEY = 'beidongweiwang_money_buckets_v1';
+    const MONEY_BUCKET_META_KEY = 'beidongweiwang_money_bucket_meta_v1';
+    const LOCKED_TARGETS_KEY = 'beidongweiwang_locked_targets_v1';
+    const SNAPSHOTS_KEY = 'beidongweiwang_monthly_snapshots_v1';
+
     function loadLockedTargets() {
       try {
-        const obj = JSON.parse(localStorage.getItem(LOCKED_TARGETS_KEY) || '{}');
-        return (obj && typeof obj === 'object') ? obj : {};
-      } catch (e) { return {}; }
+        const raw = localStorage.getItem(LOCKED_TARGETS_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+      } catch (e) {
+        return {};
+      }
     }
+
     function saveLockedTargets(obj) {
       try { localStorage.setItem(LOCKED_TARGETS_KEY, JSON.stringify(obj || {})); } catch (e) {}
     }
-    function getAnnualMortgageOutflow() {
-      let total = 0;
-      const items = [];
-      (state.liabilities || []).forEach((l) => {
-        const name = String(l.name || '');
-        const cat = String(l.category || '');
-        if (!/(房贷|按揭|公积金)/.test(name) && !/(房贷|按揭)/.test(cat)) return;
-        const rem = getLiabilityRemainingMonths(l);
-        if (rem === 0) return;
-        const activeMonthsInYear = (rem !== null && rem < 12) ? rem : 12;
-        const annual = (Number(l.monthlyCost) || 0) * activeMonthsInYear;
-        if (annual > 0) {
-          total += annual;
-          items.push({ name: l.name || '房贷', annual });
-        }
-      });
-      return { total: Number(total.toFixed(2)), items };
+
+    const LOCKED_DONE_KEY = 'beidongweiwang_locked_done_v1';
+
+    function loadLockedDone() {
+      try {
+        const raw = localStorage.getItem(LOCKED_DONE_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+      } catch (e) {
+        return {};
+      }
     }
-    function computeLockedTargetStatus() {
-      const targets = loadLockedTargets();
-      const allBuckets = getAllMoneyBuckets();
-      const lockedBuckets = allBuckets.filter((b) => getBucketTier(b) === 'locked');
-      const savedMap = {};
-      (state.holdings || []).forEach((h) => {
-        const b = (h.bucket || '').trim();
-        if (!b || getBucketTier(b) !== 'locked') return;
-        const m = holdingMetrics(h);
-        savedMap[b] = (savedMap[b] || 0) + m.valueTotal;
-      });
-      const mortgageAuto = getAnnualMortgageOutflow();
-      const rows = lockedBuckets.map((name) => {
-        const saved = savedMap[name] || 0;
-        const manualVal = Math.max(0, Number(targets[name] || 0));
-        const isAutoMortgage = (name === '房贷/大额支出' && manualVal <= 0 && mortgageAuto.total > 0);
-        const target = isAutoMortgage ? mortgageAuto.total : manualVal;
-        const gap = Math.max(0, target - saved);
-        const pct = target > 0 ? Math.min(100, (saved / target) * 100) : 0;
-        return { name, saved, target, gap, pct, isShort: target > 0 && gap > 0.01, isAutoMortgage };
-      });
-      const targetedRows = rows.filter((r) => r.target > 0);
-      const shortRows = targetedRows.filter((r) => r.isShort).sort((a, b) => b.gap - a.gap);
-      const totalTarget = targetedRows.reduce((a, r) => a + r.target, 0);
-      const totalSavedTargeted = targetedRows.reduce((a, r) => a + Math.min(r.saved, r.target), 0);
-      const totalGap = shortRows.reduce((a, r) => a + r.gap, 0);
-      const overallPct = totalTarget > 0 ? Math.min(100, (totalSavedTargeted / totalTarget) * 100) : 0;
-      const curYear = new Date().getFullYear();
+
+    function saveLockedDone(obj) {
+      try { localStorage.setItem(LOCKED_DONE_KEY, JSON.stringify(obj || {})); } catch (e) {}
+    }
+
+    function getLockedDoneKey(name, year) {
+      return `${year || new Date().getFullYear()}:${name}`;
+    }
+
+    function isLockedBucketDone(name, year, doneMap) {
+      const m = doneMap || loadLockedDone();
+      return Boolean(m[getLockedDoneKey(name, year)]);
+    }
+
+    const LOCKED_PREPAID_KEY = 'beidongweiwang_locked_prepaid_v1';
+    const LIABILITY_PAYMENTS_KEY = 'beidongweiwang_liability_payments_v1';
+
+    function loadLockedPrepaid() {
+      try {
+        const raw = localStorage.getItem(LOCKED_PREPAID_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveLockedPrepaid(obj) {
+      try { localStorage.setItem(LOCKED_PREPAID_KEY, JSON.stringify(obj || {})); } catch (e) {}
+    }
+
+    function loadLiabilityPayments() {
+      try {
+        const raw = localStorage.getItem(LIABILITY_PAYMENTS_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveLiabilityPayments(obj) {
+      try { localStorage.setItem(LIABILITY_PAYMENTS_KEY, JSON.stringify(obj || {})); } catch (e) {}
+    }
+
+    function getLiabilityPayRecord(liabilityId, year) {
+      const y = year || new Date().getFullYear();
+      const map = loadLiabilityPayments();
+      const rec = map[`${y}:${liabilityId}`];
+      if (!rec || typeof rec !== 'object') return { paidMonths: [], prepaidYear: false };
       return {
-        year: curYear,
-        rows,
-        targetedRows,
-        shortRows,
-        totalTarget,
-        totalSavedTargeted,
-        totalGap,
-        overallPct,
-        hasAnyTarget: targetedRows.length > 0,
-        allFunded: targetedRows.length > 0 && shortRows.length === 0
+        paidMonths: Array.isArray(rec.paidMonths) ? Array.from(new Set(rec.paidMonths.map(Number).filter((m) => m >= 1 && m <= 12))).sort((a, b) => a - b) : [],
+        prepaidYear: Boolean(rec.prepaidYear)
       };
     }
-    function openLockedTargetModal() {
-      const st = computeLockedTargetStatus();
+
+    function saveLiabilityPayRecord(liabilityId, rec, year) {
+      const y = year || new Date().getFullYear();
+      const map = loadLiabilityPayments();
+      const key = `${y}:${liabilityId}`;
+      const cleanMonths = Array.from(new Set((rec.paidMonths || []).map(Number).filter((m) => m >= 1 && m <= 12))).sort((a, b) => a - b);
+      if (cleanMonths.length === 0 && !rec.prepaidYear) {
+        delete map[key];
+      } else {
+        map[key] = { paidMonths: cleanMonths, prepaidYear: Boolean(rec.prepaidYear) };
+      }
+      saveLiabilityPayments(map);
+    }
+
+    function getLiabilityAnnualPayStats(l, year) {
+      const y = year || new Date().getFullYear();
+      const rem = typeof getLiabilityRemainingMonths === 'function' ? getLiabilityRemainingMonths(l) : null;
+      const monthly = Math.max(0, Number(l.monthlyCost || 0));
+      const activeMonthsInYear = rem === 0 ? 0 : ((rem !== null && rem < 12) ? rem : 12);
+      const annualTotal = monthly * activeMonthsInYear;
+      const rec = getLiabilityPayRecord(l.id, y);
+      const paidCount = rec.prepaidYear ? activeMonthsInYear : Math.min(activeMonthsInYear, rec.paidMonths.length);
+      const paidAmount = rec.prepaidYear ? annualTotal : Math.min(annualTotal, paidCount * monthly);
+      const remainingAmount = Math.max(0, annualTotal - paidAmount);
+      const pct = annualTotal > 0 ? Math.min(100, Math.round((paidAmount / annualTotal) * 100)) : 0;
+      const curMonth = new Date().getMonth() + 1;
+      const curMonthPaid = rec.prepaidYear || rec.paidMonths.includes(curMonth);
+      return {
+        year: y,
+        monthly,
+        activeMonthsInYear,
+        annualTotal,
+        paidMonths: rec.paidMonths,
+        prepaidYear: rec.prepaidYear,
+        paidCount,
+        paidAmount,
+        remainingAmount,
+        pct,
+        curMonth,
+        curMonthPaid
+      };
+    }
+
+    function openLiabilityPayModal(l) {
+      if (!l) return;
+      const st = getLiabilityAnnualPayStats(l);
       openModal(`
-        <div class="p-5 sm:p-6 max-h-[88vh] overflow-y-auto">
-          <div class="flex items-start justify-between gap-2 mb-3">
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-3">
             <div>
-              <h3 class="text-lg font-bold flex items-center gap-1.5"><span>🎯</span><span>${st.year} 年「不可动用」目标金额</span></h3>
-              <p class="text-[11px] text-slate-400 mt-0.5">设置今年生活费、学费、房贷等刚性钱要存够多少（负债中的房贷会自动同步计入）；未存够时会在总览、资产与计划页主动提醒你</p>
+              <h3 class="text-lg font-bold">📅 ${st.year} 还款进度：${escapeHtml(l.name)}</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5 tabular">月供 ${fmt(st.monthly)} · 已交 <b>${st.paidCount}/${st.activeMonthsInYear}</b> 期（${fmtMoney(st.paidAmount)} / ${fmtMoney(st.annualTotal)}）</p>
             </div>
             <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">✕</button>
           </div>
-          <form id="locked-target-form" class="space-y-2.5">
+          <div class="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden mb-3">
+            <div class="h-full rounded-full bg-blue-500 transition-all" style="width: ${st.pct}%;"></div>
+          </div>
+          <div class="flex items-center justify-between gap-2 mb-3 text-xs">
+            <span class="text-slate-300">已交 <strong class="text-blue-300 tabular">${fmtMoney(st.paidAmount)}</strong> · 剩余待交 <strong class="text-amber-300 tabular">${fmtMoney(st.remainingAmount)}</strong></span>
+            <button type="button" id="btn-lp-prepay-year" class="px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${st.prepaidYear ? 'bg-blue-500/20 border-blue-400/40 text-blue-200' : 'bg-white/[0.05] border-white/10 text-slate-300 hover:bg-white/[0.10]'}">
+              ${st.prepaidYear ? '✅ 已预交全年 · 撤销' : '标记本年已预交全年'}
+            </button>
+          </div>
+          <p class="text-[10px] text-slate-400 mb-2">点击月份打卡（每打卡一期，对应的「不可动用资金」保护目标自动扣减）：</p>
+          <div class="grid grid-cols-4 gap-2 mb-4">
+            ${Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => {
+              const checked = st.prepaidYear || st.paidMonths.includes(m);
+              const isCur = m === st.curMonth;
+              return `
+                <button type="button" data-lp-month="${m}" class="py-2 rounded-xl border text-xs font-bold tabular transition ${checked ? 'bg-blue-500/20 border-blue-400/40 text-blue-200' : (isCur ? 'bg-amber-500/12 border-amber-400/35 text-amber-200 hover:bg-amber-500/20' : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08]')}">
+                  ${checked ? '✅ ' : ''}${m}月${isCur && !checked ? '·今' : ''}
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="btn-lp-upto-now" class="flex-1 py-2.5 rounded-2xl border border-white/10 bg-white/[0.05] hover:bg-white/[0.10] text-slate-200 font-semibold text-xs transition">一键标记 1–${st.curMonth} 月</button>
+            <button type="button" id="btn-lp-clear" class="px-4 py-2.5 rounded-2xl border border-white/10 bg-white/[0.04] hover:bg-rose-500/20 hover:text-rose-200 text-slate-400 font-semibold text-xs transition">清空</button>
+          </div>
+        </div>
+      `);
+      document.querySelectorAll('[data-lp-month]').forEach((b) => {
+        b.onclick = () => {
+          const m = Number(b.dataset.lpMonth);
+          const rec = getLiabilityPayRecord(l.id, st.year);
+          rec.prepaidYear = false;
+          if (rec.paidMonths.includes(m)) rec.paidMonths = rec.paidMonths.filter((x) => x !== m);
+          else rec.paidMonths.push(m);
+          saveLiabilityPayRecord(l.id, rec, st.year);
+          render();
+          openLiabilityPayModal(l);
+        };
+      });
+      const preBtn = document.getElementById('btn-lp-prepay-year');
+      if (preBtn) {
+        preBtn.onclick = () => {
+          const rec = getLiabilityPayRecord(l.id, st.year);
+          rec.prepaidYear = !rec.prepaidYear;
+          saveLiabilityPayRecord(l.id, rec, st.year);
+          showToast(rec.prepaidYear ? `已标记「${l.name}」${st.year}年预交全年` : `已撤销「${l.name}」全年预交状态`);
+          render();
+          openLiabilityPayModal(l);
+        };
+      }
+      const upBtn = document.getElementById('btn-lp-upto-now');
+      if (upBtn) {
+        upBtn.onclick = () => {
+          const rec = getLiabilityPayRecord(l.id, st.year);
+          rec.prepaidYear = false;
+          rec.paidMonths = Array.from({ length: st.curMonth }, (_, i) => i + 1);
+          saveLiabilityPayRecord(l.id, rec, st.year);
+          showToast(`已标记「${l.name}」1–${st.curMonth}月已交`);
+          render();
+          openLiabilityPayModal(l);
+        };
+      }
+      const clrBtn = document.getElementById('btn-lp-clear');
+      if (clrBtn) {
+        clrBtn.onclick = () => {
+          saveLiabilityPayRecord(l.id, { paidMonths: [], prepaidYear: false }, st.year);
+          showToast(`已清空「${l.name}」${st.year}年打卡记录`, 'info');
+          render();
+          openLiabilityPayModal(l);
+        };
+      }
+    }
+
+    function loadMonthlySnapshots() {
+      try {
+        const raw = localStorage.getItem(SNAPSHOTS_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveMonthlySnapshots(arr) {
+      try { localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify((arr || []).slice(-24))); } catch (e) {}
+    }
+
+    function recordCurrentMonthSnapshot(sum, silent = false) {
+      const s = sum || computeSummary();
+      const ym = currentYearMonth();
+      const entry = {
+        ym,
+        totalValue: Math.round(Number(s.totalValue || 0)),
+        totalDebt: Math.round(Number(s.totalLiabilityPrincipal || 0)),
+        netWorth: Math.round(Number(s.netWorth != null ? s.netWorth : (Number(s.totalValue || 0) - Number(s.totalLiabilityPrincipal || 0)))),
+        annualDiv: Math.round(Number(s.expectedAnnualDiv || 0))
+      };
+      const arr = loadMonthlySnapshots();
+      const idx = arr.findIndex((x) => x && x.ym === ym);
+      if (idx !== -1) arr[idx] = entry;
+      else arr.push(entry);
+      arr.sort((a, b) => String(a.ym).localeCompare(String(b.ym)));
+      saveMonthlySnapshots(arr);
+      if (!silent) showToast(`已记录 ${ym} 净资产快照`);
+    }
+
+    function buildSnapshotTrendSvg(snaps) {
+      if (!Array.isArray(snaps) || snaps.length < 2) return '';
+      const w = 320, h = 88, padX = 12, padY = 12;
+      const vals = snaps.map((s) => Number(s.netWorth || 0));
+      let minV = Math.min(...vals), maxV = Math.max(...vals);
+      if (minV === maxV) { minV -= 1000; maxV += 1000; }
+      const span = maxV - minV;
+      const pts = snaps.map((s, i) => {
+        const x = padX + (i / (snaps.length - 1)) * (w - padX * 2);
+        const y = padY + (1 - (Number(s.netWorth || 0) - minV) / span) * (h - padY * 2);
+        return { x, y, s };
+      });
+      const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const areaPath = `${linePath} L${pts[pts.length - 1].x.toFixed(1)},${(h - padY).toFixed(1)} L${pts[0].x.toFixed(1)},${(h - padY).toFixed(1)} Z`;
+      const isLight = isLightTheme();
+      const stroke = isLight ? '#2563eb' : '#60a5fa';
+      const fillTop = isLight ? 'rgba(37,99,235,0.20)' : 'rgba(96,165,250,0.26)';
+      const fillBot = isLight ? 'rgba(37,99,235,0.01)' : 'rgba(96,165,250,0.02)';
+      return `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-24 overflow-visible">
+          <defs>
+            <linearGradient id="snapAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${fillTop}" />
+              <stop offset="100%" stop-color="${fillBot}" />
+            </linearGradient>
+          </defs>
+          <path d="${areaPath}" fill="url(#snapAreaGrad)" />
+          <path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          ${pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.8" fill="${stroke}" />`).join('')}
+        </svg>
+      `;
+    }
+
+    function classifyLiabilityToLockedBucket(l) {
+      const name = String(l.name || '');
+      const cat = String(l.category || '');
+      const txt = (name + ' ' + cat).toLowerCase();
+      if (/学费|教育|培训|补习|托育|托管|早教|幼儿园|学校|课程/.test(txt)) return '小孩学费';
+      if (/房贷|车贷|按揭|贷款|分期|信用卡|借呗|花呗|白条|债务|借款|大额/.test(txt)) return '房贷/大额支出';
+      if (/生活|房租|物业|水电|燃气|宽带|话费|订阅|会员|保险|车险|医疗险|重疾险|体检|年费|伙食|家用|日常/.test(txt)) return '生活费';
+      if (cat === '生活用费' || cat === '订阅服务') return '生活费';
+      if (cat === '房贷' || cat === '车贷' || cat === '贷款') return '房贷/大额支出';
+      return '房贷/大额支出';
+    }
+
+    function getAnnualLockedLiabilityOutflows() {
+      const map = {}; // bucketName -> { total, items: [{name, category, annual, rem}] }
+      (state.liabilities || []).forEach((l) => {
+        const ps = getLiabilityAnnualPayStats(l);
+        if (ps.activeMonthsInYear === 0 || ps.annualTotal <= 0) return;
+        const bucket = classifyLiabilityToLockedBucket(l);
+        if (!map[bucket]) map[bucket] = { total: 0, paidTotal: 0, remainingTotal: 0, items: [] };
+        map[bucket].total += ps.annualTotal;
+        map[bucket].paidTotal += ps.paidAmount;
+        map[bucket].remainingTotal += ps.remainingAmount;
+        map[bucket].items.push({
+          name: l.name || l.category || '未命名负债',
+          category: l.category || '负债',
+          annual: ps.annualTotal,
+          paid: ps.paidAmount,
+          remaining: ps.remainingAmount,
+          paidCount: ps.paidCount,
+          prepaidYear: ps.prepaidYear,
+          months: ps.activeMonthsInYear
+        });
+      });
+      return map;
+    }
+
+    function computeLockedTargetStatus() {
+      const year = new Date().getFullYear();
+      const manual = loadLockedTargets();
+      const doneMap = loadLockedDone();
+      const prepaidMap = loadLockedPrepaid();
+      const autoMap = getAnnualLockedLiabilityOutflows();
+      const bucketNames = getAllMoneyBuckets().filter((bn) => getBucketTier(bn) === 'locked');
+      // Ensure every bucket that has auto-linked liabilities appears in rows
+      Object.keys(autoMap).forEach((bn) => {
+        if (!bucketNames.includes(bn)) bucketNames.push(bn);
+      });
+
+      const currentByBucket = {};
+      (state.holdings || []).forEach((h) => {
+        const bn = h.moneyBucket || '未分类';
+        const m = holdingMetrics(h);
+        currentByBucket[bn] = (currentByBucket[bn] || 0) + Number(m.value || 0);
+      });
+
+      const rows = [];
+      let totalTarget = 0, totalCurrent = 0, totalGap = 0, hasAnyTarget = false;
+      bucketNames.forEach((name) => {
+        const manualVal = Math.max(0, Number(manual[name] || 0));
+        const autoInfo = autoMap[name] || { total: 0, paidTotal: 0, remainingTotal: 0, items: [] };
+        const autoVal = Math.max(0, Number(autoInfo.total || 0));
+        const autoPaid = Math.max(0, Number(autoInfo.paidTotal || 0));
+        const isAutoLinked = autoVal > 0;
+        const target = Math.max(manualVal, autoVal);
+        const manualPrepaid = Math.max(0, Number(prepaidMap[getLockedDoneKey(name, year)] || 0));
+        const effectivePrepaid = Math.min(target > 0 ? target : manualPrepaid + autoPaid, manualPrepaid + autoPaid);
+        const remainingNeed = Math.max(0, target - effectivePrepaid);
+        const current = Math.max(0, Number(currentByBucket[name] || 0));
+        const doneInfo = doneMap[getLockedDoneKey(name, year)] || null;
+        const isCompleted = Boolean(doneInfo) || (target > 0 && remainingNeed === 0);
+        const gap = isCompleted ? 0 : (target > 0 ? Math.max(0, remainingNeed - current) : 0);
+        const pct = isCompleted ? 100 : (target > 0 ? Math.min(100, Math.round(((current + effectivePrepaid) / target) * 100)) : 0);
+        if (target > 0 || isCompleted) {
+          hasAnyTarget = true;
+          totalTarget += target;
+          totalCurrent += isCompleted ? target : Math.min(current + effectivePrepaid, target);
+          totalGap += gap;
+        }
+        rows.push({
+          name,
+          target,
+          manualTarget: manualVal,
+          manualPrepaid,
+          autoPaid,
+          effectivePrepaid,
+          autoLiabilityTotal: autoVal,
+          isAutoLinked,
+          isAutoMortgage: isAutoLinked,
+          linkedItems: autoInfo.items,
+          isCompleted,
+          isManualDone: Boolean(doneInfo),
+          doneAt: doneInfo && doneInfo.at ? doneInfo.at : '',
+          current,
+          gap,
+          pct
+        });
+      });
+
+      const shortRows = rows.filter((r) => r.target > 0 && r.gap > 0).sort((a, b) => b.gap - a.gap);
+      return {
+        year,
+        rows,
+        shortRows,
+        totalTarget,
+        totalCurrent,
+        totalGap,
+        hasAnyTarget,
+        allFunded: hasAnyTarget && totalGap === 0
+      };
+    }
+
+    function buildSmartDepositOptionsHtml(deposits) {
+      const list = Array.isArray(deposits) ? deposits : [];
+      const lt = computeLockedTargetStatus();
+      const shortNames = new Set(lt.shortRows.map((r) => r.name));
+      const ranked = [...list].sort((a, b) => {
+        const ab = a.moneyBucket || '';
+        const bb = b.moneyBucket || '';
+        const as = shortNames.has(ab) ? 1 : 0;
+        const bs = shortNames.has(bb) ? 1 : 0;
+        if (as !== bs) return bs - as;
+        return Number(b.rate || 0) - Number(a.rate || 0);
+      });
+      const topShort = lt.shortRows.length > 0 ? lt.shortRows[0] : null;
+      const newOptLabel = topShort
+        ? `＋ 新建活期/存款池（自动归入「${escapeHtml(topShort.name)}」补差 ${fmtMoney(topShort.gap)}）`
+        : '＋ 新建一笔存款/现金池自动接息';
+      const opts = ranked.map((d) => {
+        const b = d.moneyBucket || '';
+        const isRec = shortNames.has(b);
+        return `<option value="${escapeHtml(d.id)}">${isRec ? '★ 推荐 · ' : ''}${escapeHtml(d.name)}${b && b !== '未分类' ? ` [${escapeHtml(b)}]` : ''}（当前 ${fmtMoney(holdingMetrics(d).value)}）</option>`;
+      });
+      opts.push(`<option value="__NEW__">${newOptLabel}</option>`);
+      return opts.join('');
+    }
+
+    function openTradeModal(h) {
+      if (!h) return;
+      const m = holdingMetrics(h);
+      const isDep = h.market === '存款/债';
+      const unit = isDep ? '元' : getUnitLabel(h.market);
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-lg font-bold">± 加减仓：${escapeHtml(h.name)}</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5 tabular">当前持有 ${fmt(h.shares, isDep ? 0 : 2)} ${unit} · 均价 ${fmt(h.cost, isDep ? 2 : 3)} · 现价 ${fmt(h.price, isDep ? 2 : 3)}</p>
+            </div>
+            <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">✕</button>
+          </div>
+          <form id="trade-form" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <label class="cursor-pointer">
+                <input type="radio" name="tradeSide" value="buy" checked class="peer sr-only" />
+                <div class="text-center py-2 rounded-xl border border-white/10 bg-[#161e2e] text-xs font-bold text-slate-300 peer-checked:border-blue-400 peer-checked:bg-blue-500/20 peer-checked:text-blue-200 transition">➕ 加仓买入</div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="tradeSide" value="sell" class="peer sr-only" />
+                <div class="text-center py-2 rounded-xl border border-white/10 bg-[#161e2e] text-xs font-bold text-slate-300 peer-checked:border-amber-400 peer-checked:bg-amber-500/20 peer-checked:text-amber-200 transition">➖ 减仓卖出</div>
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-400 mb-1">数量（${unit}）</label>
+                <input type="number" step="0.01" min="0.01" name="qty" required placeholder="例如 100" class="w-full px-3 py-2 rounded-xl bg-[#161e2e] border border-white/10 text-slate-100 text-sm tabular outline-none focus:border-blue-400" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-400 mb-1">成交单价（原币）</label>
+                <input type="number" step="0.001" min="0.001" name="price" required value="${isDep ? 1 : (h.price != null ? h.price : h.cost)}" class="w-full px-3 py-2 rounded-xl bg-[#161e2e] border border-white/10 text-slate-100 text-sm tabular outline-none focus:border-blue-400" />
+              </div>
+            </div>
+            <div class="flex gap-2 pt-2">
+              <button type="button" data-close-modal class="flex-1 py-2.5 rounded-2xl border border-white/10 bg-[#161e2e] text-slate-300 font-semibold text-xs">取消</button>
+              <button type="submit" class="flex-1 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition">确认更新持仓</button>
+            </div>
+          </form>
+        </div>
+      `);
+      const form = document.getElementById('trade-form');
+      if (form) {
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const side = form.tradeSide.value;
+          const qty = Math.max(0, Number(form.qty.value || 0));
+          const px = Math.max(0, Number(form.price.value || 0));
+          if (qty <= 0 || px <= 0) {
+            showToast('请输入有效的数量和成交价', 'warn');
+            return;
+          }
+          const idx = (state.holdings || []).findIndex((x) => x.id === h.id);
+          if (idx === -1) return;
+          const target = state.holdings[idx];
+          const oldShares = Math.max(0, Number(target.shares || 0));
+          const oldCost = Math.max(0, Number(target.cost || 0));
+          if (side === 'buy') {
+            const newShares = oldShares + qty;
+            const newCost = newShares > 0 ? ((oldShares * oldCost + qty * px) / newShares) : px;
+            target.shares = Number(newShares.toFixed(4));
+            target.cost = Number(newCost.toFixed(4));
+            target.price = px;
+            showToast(`已加仓 ${qty} ${unit}，摊薄成本 ${fmt(target.cost, isDep ? 2 : 3)}`);
+          } else {
+            if (qty > oldShares) {
+              showToast(`卖出数量超过当前持有 ${fmt(oldShares, isDep ? 0 : 2)} ${unit}`, 'warn');
+              return;
+            }
+            const realized = (px - oldCost) * qty * Number(target.fxRate || 1);
+            target.shares = Number(Math.max(0, oldShares - qty).toFixed(4));
+            target.price = px;
+            if (target.shares <= 0) {
+              state.holdings.splice(idx, 1);
+              showToast(`已清仓卖出，实现盈亏 ${realized >= 0 ? '+' : ''}${fmtMoney(realized)}`);
+            } else {
+              showToast(`已减仓 ${qty} ${unit}，实现盈亏 ${realized >= 0 ? '+' : ''}${fmtMoney(realized)}`);
+            }
+          }
+          saveState();
+          closeModal();
+          render();
+        });
+      }
+    }
+
+    function openLockedTargetModal() {
+      const st = computeLockedTargetStatus();
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-lg font-bold">🎯 ${st.year} 不可动用资金目标</h3>
+              <p class="text-[11px] text-slate-400 mt-0.5">已自动关联全部活跃负债的本年支出（房贷 / 车贷 / 学费 / 生活订阅）</p>
+            </div>
+            <button data-close-modal class="p-1.5 rounded-full hover:bg-white/10 text-slate-400">✕</button>
+          </div>
+          <form id="locked-target-form" class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
             ${st.rows.map((r) => `
-              <div class="p-3 rounded-2xl bg-white/[0.04] border border-white/[0.08] space-y-1.5">
+              <div class="rounded-2xl border border-white/10 bg-white/[0.03] p-3 space-y-2">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs font-bold text-slate-100">🔒 ${escapeHtml(r.name)}${r.isAutoMortgage ? ' <span class="text-[10px] font-normal text-amber-300">（自动同步负债房贷）</span>' : ''}</span>
-                  <span class="text-[11px] tabular text-slate-400">当前已存 <b class="text-slate-200">${fmtMoney(r.saved)}</b></span>
+                  <span class="text-xs font-bold text-slate-100">🔒 ${escapeHtml(r.name)}</span>
+                  <span class="text-[10px] tabular ${r.isCompleted ? 'text-sky-300 font-bold' : (r.gap > 0 ? 'text-amber-300' : (r.target > 0 ? 'text-sky-300' : 'text-slate-400'))}">
+                    ${r.isCompleted ? `✅ ${st.year}年已结清` : `${r.effectivePrepaid > 0 ? `已预交 ${fmtMoney(r.effectivePrepaid)} · ` : ''}已存 ${fmtMoney(r.current)}${r.target > 0 ? (r.gap > 0 ? ` · 差 ${fmtMoney(r.gap)}` : ' · 已存够') : ''}`}
+                  </span>
                 </div>
-                <div class="flex items-center gap-2">
-                  <span class="text-[11px] text-slate-400 shrink-0">今年目标 (¥)</span>
-                  <input type="number" step="0.01" min="0" data-lt-name="${escapeHtml(r.name)}" value="${r.isAutoMortgage ? '' : (r.target > 0 ? r.target : '')}" placeholder="${r.isAutoMortgage ? `自动按房贷年还额 ${r.target} 计入` : '不设提醒留空'}" class="flex-1 px-3 py-1.5 rounded-xl bg-[#161e2e] border border-white/10 text-slate-100 placeholder:text-slate-500 text-xs tabular outline-none focus:border-amber-400" />
+                ${r.isAutoLinked ? `
+                  <div class="text-[10px] leading-snug text-amber-200/90 bg-amber-500/10 border border-amber-400/20 rounded-xl px-2.5 py-1.5">
+                    🔗 已自动关联 ${r.linkedItems.length} 项负债（年支出 <b>${fmtMoney(r.autoLiabilityTotal)}</b>${r.autoPaid > 0 ? `，已打卡交 <b>${fmtMoney(r.autoPaid)}</b>` : ''}）：${r.linkedItems.slice(0, 4).map((it) => `${escapeHtml(it.name)} ${it.prepaidYear ? '已预交' : (it.paidCount > 0 ? `${it.paidCount}/${it.months}期` : fmtMoney(it.annual))}`).join('、')}${r.linkedItems.length > 4 ? ' 等' : ''}
+                  </div>
+                ` : ''}
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="flex flex-col gap-1">
+                    <span class="text-[10px] text-slate-400">今年目标 (¥)</span>
+                    <input type="number" step="0.01" min="0" data-lt-name="${escapeHtml(r.name)}" value="${r.manualTarget > 0 ? r.manualTarget : ''}" placeholder="${r.isAutoLinked ? `自动 ${Math.round(r.autoLiabilityTotal)}` : '留空不提醒'}" class="w-full px-2.5 py-1.5 rounded-xl bg-[#161e2e] border border-white/10 text-slate-100 placeholder:text-slate-500 text-xs tabular outline-none focus:border-amber-400" />
+                  </label>
+                  <label class="flex flex-col gap-1">
+                    <span class="text-[10px] text-slate-400">已预交部分 (¥)</span>
+                    <input type="number" step="0.01" min="0" data-lt-prepaid="${escapeHtml(r.name)}" value="${r.manualPrepaid > 0 ? r.manualPrepaid : ''}" placeholder="如按季/半年预交" class="w-full px-2.5 py-1.5 rounded-xl bg-[#161e2e] border border-white/10 text-slate-100 placeholder:text-slate-500 text-xs tabular outline-none focus:border-blue-400" />
+                  </label>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-0.5">
+                  <span class="text-[10px] text-slate-400">${r.isManualDone ? `已手动标记本年提前交清${r.doneAt ? `（${escapeHtml(r.doneAt)}）` : ''}，不再计入缺口` : (r.isCompleted ? '已由预交/负债打卡全部覆盖，本年无需再补' : '已提前交了一年/已结清？可直接勾选完成')}</span>
+                  ${(!r.isManualDone && r.isCompleted) ? `
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap bg-blue-500/15 border-blue-400/30 text-blue-200">✅ 自动结清</span>
+                  ` : `
+                    <button type="button" data-lt-toggle-done="${escapeHtml(r.name)}" class="px-2.5 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap transition ${r.isManualDone ? 'bg-blue-500/20 border-blue-400/40 text-blue-200 hover:bg-blue-500/30' : 'bg-white/[0.05] border-white/10 text-slate-300 hover:bg-white/[0.10]'}">
+                      ${r.isManualDone ? '✅ 已完成 · 撤销' : '标记本年已完成'}
+                    </button>
+                  `}
                 </div>
               </div>
             `).join('')}
@@ -1724,6 +2247,40 @@ a { color: inherit; text-decoration: inherit; }
       `);
       const form = document.getElementById('locked-target-form');
       if (form) {
+        form.querySelectorAll('[data-lt-toggle-done]').forEach((btn) => {
+          btn.onclick = () => {
+            const name = btn.dataset.ltToggleDone;
+            // Preserve unsaved target inputs before re-rendering modal
+            const draftTargets = {};
+            form.querySelectorAll('[data-lt-name]').forEach((inp) => {
+              const v = Math.max(0, Number(inp.value || 0));
+              if (inp.dataset.ltName && v > 0) draftTargets[inp.dataset.ltName] = v;
+            });
+            saveLockedTargets(draftTargets);
+            const draftPrepaid = loadLockedPrepaid();
+            form.querySelectorAll('[data-lt-prepaid]').forEach((inp) => {
+              const k = getLockedDoneKey(inp.dataset.ltPrepaid, st.year);
+              const v = Math.max(0, Number(inp.value || 0));
+              if (v > 0) draftPrepaid[k] = v;
+              else delete draftPrepaid[k];
+            });
+            saveLockedPrepaid(draftPrepaid);
+
+            const doneMap = loadLockedDone();
+            const dk = getLockedDoneKey(name, st.year);
+            if (doneMap[dk]) {
+              delete doneMap[dk];
+              saveLockedDone(doneMap);
+              showToast(`已撤销「${name}」本年完成状态`, 'info');
+            } else {
+              doneMap[dk] = { at: todayStr() };
+              saveLockedDone(doneMap);
+              showToast(`已标记「${name}」${st.year}年已完成，不再计入缺口`);
+            }
+            render();
+            openLockedTargetModal();
+          };
+        });
         form.addEventListener('submit', (e) => {
           e.preventDefault();
           const next = {};
@@ -1733,6 +2290,14 @@ a { color: inherit; text-decoration: inherit; }
             if (name && v > 0) next[name] = v;
           });
           saveLockedTargets(next);
+          const nextPrepaid = loadLockedPrepaid();
+          form.querySelectorAll('[data-lt-prepaid]').forEach((inp) => {
+            const k = getLockedDoneKey(inp.dataset.ltPrepaid, st.year);
+            const v = Math.max(0, Number(inp.value || 0));
+            if (v > 0) nextPrepaid[k] = v;
+            else delete nextPrepaid[k];
+          });
+          saveLockedPrepaid(nextPrepaid);
           closeModal();
           const after = computeLockedTargetStatus();
           if (after.totalGap > 0) {
@@ -1746,6 +2311,7 @@ a { color: inherit; text-decoration: inherit; }
         });
       }
     }
+
     const LOCKED_DEFAULT_BUCKETS = ['生活费', '小孩学费', '应急备用', '房贷/大额支出'];
     const INVESTABLE_DEFAULT_BUCKETS = ['闲钱投资', '养老储蓄'];
     const DEFAULT_MONEY_BUCKETS = [...LOCKED_DEFAULT_BUCKETS, ...INVESTABLE_DEFAULT_BUCKETS];
@@ -4265,6 +4831,9 @@ a { color: inherit; text-decoration: inherit; }
         moneyBuckets: loadCustomMoneyBuckets(),
         moneyBucketMeta: loadBucketMeta(),
         lockedTargets: loadLockedTargets(),
+        lockedDone: loadLockedDone(),
+        lockedPrepaid: loadLockedPrepaid(),
+        liabilityPayments: loadLiabilityPayments(),
         monthlySnapshots: loadMonthlySnapshots()
       };
       const payload = JSON.stringify({ app: 'beidongweiwang', version: 2, exportedAt: new Date().toISOString(), data: state, extras }, null, 2);
@@ -4337,6 +4906,9 @@ a { color: inherit; text-decoration: inherit; }
             if (Array.isArray(ex.moneyBuckets)) localStorage.setItem(MONEY_BUCKETS_KEY, JSON.stringify(ex.moneyBuckets));
             if (ex.moneyBucketMeta && typeof ex.moneyBucketMeta === 'object') localStorage.setItem(MONEY_BUCKET_META_KEY, JSON.stringify(ex.moneyBucketMeta));
             if (ex.lockedTargets && typeof ex.lockedTargets === 'object') saveLockedTargets(ex.lockedTargets);
+            if (ex.lockedDone && typeof ex.lockedDone === 'object') saveLockedDone(ex.lockedDone);
+            if (ex.lockedPrepaid && typeof ex.lockedPrepaid === 'object') saveLockedPrepaid(ex.lockedPrepaid);
+            if (ex.liabilityPayments && typeof ex.liabilityPayments === 'object') saveLiabilityPayments(ex.liabilityPayments);
             if (Array.isArray(ex.monthlySnapshots)) saveMonthlySnapshots(ex.monthlySnapshots);
           } catch (e) {}
         }
@@ -4371,6 +4943,11 @@ a { color: inherit; text-decoration: inherit; }
           localStorage.removeItem(MONEY_BUCKETS_KEY);
           localStorage.removeItem(MONEY_BUCKET_META_KEY);
           localStorage.removeItem(LOCKED_TARGETS_KEY);
+          localStorage.removeItem(LOCKED_DONE_KEY);
+          localStorage.removeItem(LOCKED_PREPAID_KEY);
+          localStorage.removeItem(LIABILITY_PAYMENTS_KEY);
+          localStorage.removeItem(QUOTE_SYNC_KEY);
+          localStorage.removeItem(DIV_SYNC_KEY);
           localStorage.removeItem(SNAPSHOTS_KEY);
           bucketFilter = 'all';
           if (typeof planExpandedIds !== 'undefined' && planExpandedIds && typeof planExpandedIds.clear === 'function') planExpandedIds.clear();
@@ -4384,7 +4961,7 @@ a { color: inherit; text-decoration: inherit; }
 
     // ---------- Charts ----------
     function renderFallbackCharts(sum) {
-      const isLight = (getCurrentTheme() === 'porcelain' || getCurrentTheme() === 'cream');
+      const isLight = isLightTheme();
       const muted = isLight ? '#475569' : '#94a3b8';
       const textMain = isLight ? '#0f172a' : '#f1f5f9';
       const gridColor = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.08)';
@@ -4632,6 +5209,16 @@ a { color: inherit; text-decoration: inherit; }
         return ms.includes(_curMonthNum);
       });
       const _todoItems = [];
+      if (_curMonthNum === 12) {
+        _todoItems.push({ kind: 'dec-roll', icon: '🗓', title: `年底提醒：检查 ${new Date().getFullYear() + 1} 年刚性开支续交`, sub: '提前核对明年生活费、车险/年险、学费预算', attr: 'data-open-locked-target', tone: 'bg-blue-500/12 border-blue-400/25 text-blue-200' });
+      }
+      const _unpaidLiabs = (state.liabilities || []).filter((l) => {
+        const ps = getLiabilityAnnualPayStats(l);
+        return ps.activeMonthsInYear > 0 && ps.monthly > 0 && !ps.curMonthPaid;
+      });
+      if (_unpaidLiabs.length > 0) {
+        _todoItems.push({ kind: 'liab-due', icon: '🏠', title: `${_curMonthNum}月有 ${_unpaidLiabs.length} 项负债待打卡`, sub: _unpaidLiabs.slice(0, 3).map((l) => `${l.name}(${fmtMoney(l.monthlyCost)})`).join(' · '), attr: 'data-todo-tab="liabilities"', tone: 'bg-rose-500/12 border-rose-400/25 text-rose-200' });
+      }
       if (_ltOv.totalGap > 0) {
         _todoItems.push({ kind: 'locked', icon: '🔒', title: `今年刚性钱还差 ${fmtMoney(_ltOv.totalGap)}`, sub: _ltOv.shortRows.slice(0, 2).map((r) => `${r.name} 差${fmtMoney(r.gap)}`).join(' · '), attr: 'data-open-locked-target', tone: 'bg-amber-500/12 border-amber-400/30 text-amber-200' });
       }
@@ -4990,7 +5577,7 @@ a { color: inherit; text-decoration: inherit; }
                       ${lt.shortRows.map((r) => `
                         <div class="space-y-1">
                           <div class="flex items-center justify-between text-[11px] tabular">
-                            <span class="text-slate-200 font-semibold">🔒 ${escapeHtml(r.name)}${r.isAutoMortgage ? ' <span class="text-[10px] text-amber-300/80 font-normal">·含房贷</span>' : ''}</span>
+                            <span class="text-slate-200 font-semibold">🔒 ${escapeHtml(r.name)}${r.isAutoMortgage ? ' <span class="text-[10px] text-amber-300/80 font-normal">·关联负债</span>' : ''}</span>
                             <span class="text-amber-200">差 <b>${fmtMoney(r.gap)}</b> <span class="text-slate-400">（${fmtMoney(r.saved)} / ${fmtMoney(r.target)}）</span></span>
                           </div>
                           <div class="h-1.5 w-full rounded-full bg-black/30 overflow-hidden">
@@ -5287,6 +5874,24 @@ a { color: inherit; text-decoration: inherit; }
                     </div>
                     <button data-edit-l="${l.id}" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.1] hover:border-white/20 text-slate-200 text-xs font-semibold">编辑</button>
                   </div>
+                  ${!isPaidOff && Number(l.monthlyCost) > 0 ? (() => {
+                    const ps = getLiabilityAnnualPayStats(l);
+                    return `
+                      <div class="w-full pt-2.5 mt-1 border-t border-white/[0.05] flex flex-wrap items-center justify-between gap-2 text-[11px] tabular">
+                        <div class="flex items-center gap-2.5 min-w-[200px] flex-1">
+                          <span class="text-slate-300 font-semibold shrink-0">${ps.prepaidYear ? `✅ ${ps.year}年已预交全年` : `${ps.year}年已交 <b class="text-blue-300">${ps.paidCount}/${ps.activeMonthsInYear}</b> 期`}</span>
+                          <div class="flex-1 max-w-[140px] h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                            <div class="h-full rounded-full bg-blue-500" style="width: ${ps.pct}%;"></div>
+                          </div>
+                          <span class="text-slate-400">${fmtMoney(ps.paidAmount)} / ${fmtMoney(ps.annualTotal)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          ${!ps.prepaidYear ? `<button type="button" data-punch-l="${l.id}" class="px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${ps.curMonthPaid ? 'bg-blue-500/20 border-blue-400/35 text-blue-200' : 'bg-amber-500/15 border-amber-400/35 text-amber-200 hover:bg-amber-500/25'}">${ps.curMonthPaid ? `✅ ${ps.curMonth}月已交` : `打卡${ps.curMonth}月已交`}</button>` : ''}
+                          <button type="button" data-pay-detail-l="${l.id}" class="px-2.5 py-1 rounded-full text-[10px] font-semibold border border-white/10 bg-white/[0.04] hover:bg-white/[0.10] text-slate-300 transition">${ps.prepaidYear ? '管理预交' : '本年明细'}</button>
+                        </div>
+                      </div>
+                    `;
+                  })() : ''}
                 </div>
               `;
             }).join('')}
@@ -6438,6 +7043,30 @@ a { color: inherit; text-decoration: inherit; }
           if (item) openLiabilityModal(item);
         };
       });
+      document.querySelectorAll('[data-punch-l]').forEach((b) => {
+        b.onclick = () => {
+          const item = (state.liabilities || []).find((x) => x.id === b.dataset.punchL);
+          if (!item) return;
+          const m = new Date().getMonth() + 1;
+          const y = new Date().getFullYear();
+          const rec = getLiabilityPayRecord(item.id, y);
+          if (rec.paidMonths.includes(m)) {
+            rec.paidMonths = rec.paidMonths.filter((x) => x !== m);
+            showToast(`已取消「${item.name}」${m}月打卡`, 'info');
+          } else {
+            rec.paidMonths.push(m);
+            showToast(`已记录「${item.name}」${m}月已交（${fmt(item.monthlyCost)}）`);
+          }
+          saveLiabilityPayRecord(item.id, rec, y);
+          render();
+        };
+      });
+      document.querySelectorAll('[data-pay-detail-l]').forEach((b) => {
+        b.onclick = () => {
+          const item = (state.liabilities || []).find((x) => x.id === b.dataset.payDetailL);
+          if (item) openLiabilityPayModal(item);
+        };
+      });
 
       document.querySelectorAll('[data-mk]').forEach((b) => {
         b.onclick = () => { state.marketFilter = b.dataset.mk; render(); };
@@ -6627,6 +7256,14 @@ a { color: inherit; text-decoration: inherit; }
       const acceptBtn = document.getElementById('btn-privacy-accept');
       const declineBtn = document.getElementById('btn-privacy-decline');
       const footerBtn = document.getElementById('btn-footer-privacy');
+      const xBtn = document.getElementById('btn-privacy-x');
+      const ovEl = document.getElementById('privacy-gate-overlay');
+      if (xBtn) xBtn.onclick = () => closePrivacyModal();
+      if (ovEl) {
+        ovEl.addEventListener('click', (ev) => {
+          if (ev.target === ovEl) closePrivacyModal();
+        });
+      }
       if (acceptBtn) {
         acceptBtn.onclick = () => {
           try { localStorage.setItem(PRIVACY_CONSENT_KEY, 'accepted'); } catch (e) {}
@@ -6654,43 +7291,5 @@ a { color: inherit; text-decoration: inherit; }
       } catch (e) {}
     })();
 </script>
-
-  <!-- First-launch Privacy Policy Modal -->
-  <div id="privacy-gate-overlay" role="dialog" aria-modal="true" aria-labelledby="privacy-modal-title">
-    <div class="app-modal-box w-full max-w-md rounded-3xl border border-white/10 p-6 shadow-2xl max-h-[88vh] overflow-y-auto">
-      <div class="flex items-center gap-2.5 mb-3">
-        <span class="text-xl leading-none">🛡️</span>
-        <div>
-          <h3 id="privacy-modal-title" class="text-base font-bold">用户协议与隐私政策</h3>
-          <p class="text-[11px] text-slate-400">感谢使用「被动为王」，请阅读以下本地隐私说明</p>
-        </div>
-      </div>
-      <div class="space-y-2.5 text-xs leading-relaxed text-slate-300">
-        <div class="p-3 rounded-2xl bg-white/[0.04] border border-white/10">
-          <div class="font-bold text-slate-100 mb-1">1. 数据纯本地保存</div>
-          <p class="text-[11px] text-slate-400">你的持仓、负债、股息记录、建仓计划与自定义标的均保存在本机（浏览器本地存储 / Android 或 iOS 本地 SQLite），不会上传至任何开发者服务器，也不收集通讯录、定位、相册或设备识别码。</p>
-        </div>
-        <div class="p-3 rounded-2xl bg-white/[0.04] border border-white/10">
-          <div class="font-bold text-slate-100 mb-1">2. 主动联网说明</div>
-          <p class="text-[11px] text-slate-400">仅在你手动点击「刷新行情」或「刷新股息」时，应用才会向公开行情接口（腾讯财经、东方财富、天天基金）查询对应标的的公开价格与分红信息。</p>
-        </div>
-        <div class="p-3 rounded-2xl bg-white/[0.04] border border-white/10">
-          <div class="font-bold text-slate-100 mb-1">3. 备份与删除权</div>
-          <p class="text-[11px] text-slate-400">你可随时通过「导出备份 / 导出 CSV」保存全部数据，或点击「清空数据」一键彻底清除本机记录。</p>
-        </div>
-        <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-400/25">
-          <div class="font-bold text-amber-300 mb-1">4. 免责声明</div>
-          <p class="text-[11px] text-slate-300">本应用仅作为个人资产记账、现金流统计与规则可视化工具，所展示的计算与建议不构成任何投资或买卖建议。</p>
-        </div>
-      </div>
-      <div id="privacy-decline-note" class="hidden mt-3 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-400/25 text-[11px] text-rose-200">
-        你当前选择了暂不同意；随时可点击页面底部「隐私政策」重新查看并确认。
-      </div>
-      <div class="flex gap-2.5 mt-5">
-        <button type="button" id="btn-privacy-decline" class="flex-1 py-2.5 rounded-xl bg-white/[0.06] border border-white/10 hover:bg-white/[0.12] text-slate-300 text-xs font-bold transition">暂不同意</button>
-        <button type="button" id="btn-privacy-accept" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">同意并继续</button>
-      </div>
-    </div>
-  </div>
 </body>
 </html>
